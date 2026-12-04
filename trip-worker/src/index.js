@@ -1,4 +1,6 @@
 import exifr from "exifr";
+import tripTemplate from "../../trip.html";
+import { pageSize, serveTripPage, siteOrigin } from "./trip-pages.mjs";
 
 const DEFAULT_PUBLIC_BASE =
   "https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev";
@@ -463,24 +465,25 @@ async function putTrip(env, trip) {
   ).bind(...tripBindings(trip)).run();
 }
 
+async function readTrip(env, id) {
+  const row = await env.DB.prepare("SELECT * FROM trips WHERE id = ?").bind(id).first();
+  return row ? tripFromRow(row) : null;
+}
+
 async function getTrip(env, id, base) {
   try {
-    const row = await env.DB.prepare("SELECT * FROM trips WHERE id = ?")
-      .bind(id)
-      .first();
-    if (row) return tripFromRow(row);
+    return await readTrip(env, id);
   } catch {
     const legacy = await loadLegacyTrips(env, base);
     return (legacy.trips || []).find((trip) => trip.id === id) || null;
   }
-  return null;
 }
 
 async function archivePageForTrip(env, trip, limit = 8) {
   const row = await env.DB.prepare(
     `SELECT COUNT(*) AS newer FROM trips
-     WHERE date > ? OR (date = ? AND title > ?)`
-  ).bind(trip.date, trip.date, trip.title).first();
+     WHERE date > ? OR (date = ? AND (title > ? OR (title = ? AND id > ?)))`
+  ).bind(trip.date, trip.date, trip.title, trip.title, trip.id).first();
   return Math.floor((Number(row?.newer) || 0) / limit) + 1;
 }
 
@@ -505,7 +508,7 @@ async function listTrips(env, base, opts = {}) {
       `SELECT id, date, end_date, year, month, title, tags_json, photos_json,
         cover_photo, photo_dimensions_json, created_at, updated_at
        FROM trips${where}
-       ORDER BY date DESC, title DESC
+       ORDER BY date DESC, title DESC, id DESC
        LIMIT ? OFFSET ?`
     ).bind(...bindings, limit, offset).all();
     return {
@@ -518,7 +521,8 @@ async function listTrips(env, base, opts = {}) {
         pages,
       },
     };
-  } catch {
+  } catch (err) {
+    if (opts.allowLegacy === false) throw err;
     const legacy = await loadLegacyTrips(env, base);
     let trips = legacy.trips || [];
     if (search) {
@@ -934,6 +938,18 @@ async function persistTripPhotoLocations(env, base, tripId, points) {
 async function handleRequest(request, env, ctx) {
     const url = new URL(request.url);
     const base = publicBase(env);
+
+    if (url.hostname === new URL(siteOrigin).hostname) {
+      if (url.pathname === "/trip.html" || url.pathname.startsWith("/trips/")) {
+        return serveTripPage(request, tripTemplate, {
+          trip: (id) => readTrip(env, id),
+          archivePage: (trip) => archivePageForTrip(env, trip, pageSize),
+          archive: (page) => listTrips(env, base, { page, limit: pageSize, allowLegacy: false }),
+          asset: () => env.TRIP_ASSETS.fetch(new Request(new URL("/nature-trips.js", url), request)),
+        });
+      }
+      return fetch(request);
+    }
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });

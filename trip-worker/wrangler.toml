@@ -3,6 +3,16 @@ main = "src/index.js"
 compatibility_date = "2024-11-01"
 workers_dev = true
 
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[assets]
+directory = "../javascripts"
+binding = "TRIP_ASSETS"
+run_worker_first = true
+
 # Bind your existing R2 bucket (change name if different)
 [[r2_buckets]]
 binding = "PHOTOS"
@@ -21,6 +31,14 @@ migrations_dir = "migrations"
 [[routes]]
 pattern = "photos.rongwuxu.com"
 custom_domain = true
+
+[[routes]]
+pattern = "rongwuxu.com/trip.html*"
+zone_name = "rongwuxu.com"
+
+[[routes]]
+pattern = "rongwuxu.com/trips/*"
+zone_name = "rongwuxu.com"
 
 # After first deploy, set:
 #   wrangler secret put ADMIN_PASSWORD

@@ -8,7 +8,8 @@
             var page = /[?&]page=(\d+)/.exec(location.search || "");
             var legacy = /[?&]chunk=(\d+)/.exec(location.search || "");
             var staticPage = parseInt(document.documentElement.getAttribute("data-static-trip-page") || "1", 10);
-            var n = page ? parseInt(page[1], 10) - 1 : (legacy ? parseInt(legacy[1], 10) : staticPage - 1);
+            var n = document.documentElement.hasAttribute("data-worker-trip-view") ? 0
+                : page ? parseInt(page[1], 10) - 1 : (legacy ? parseInt(legacy[1], 10) : staticPage - 1);
             if (!isFinite(n) || n < 0) n = 0;
             document.documentElement.setAttribute("data-trip-chunk", String(n));
             if (document.documentElement.hasAttribute("data-static-trip-id") || /[?&]trip=/.test(location.search || "")) {

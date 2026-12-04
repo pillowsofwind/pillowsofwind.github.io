@@ -148,7 +148,6 @@
       border: 1px solid var(--line);
       background: #eee;
       cursor: grab;
-      touch-action: none;
     }
 
     .previews figure.dragging {
@@ -162,6 +161,17 @@
     }
 
     .previews img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+    .previews img:not([src]) { visibility: hidden; }
+
+    .preview-label {
+      position: absolute;
+      inset: 28px 6px auto;
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      pointer-events: none;
+    }
 
     .previews .remove-photo {
       position: absolute;
@@ -374,6 +384,10 @@
           <h2>Photos</h2>
           <p class="hint" style="margin-top:0">Drag tiles to reorder. Removing a saved photo deletes it from R2 when you save.</p>
           <div class="previews" id="photo-list"></div>
+          <div class="actions">
+            <button class="secondary hidden" id="clear-photos" type="button">Clear selected photos</button>
+            <span class="status" id="photo-status" role="status"></span>
+          </div>
           <div class="drop" id="drop" style="margin-top:12px">
             <strong>Drop photos here</strong>, paste, or tap to choose<br>
             <span class="hint">Originals upload in batches (no resize) · HEIC→JPEG only when needed · ⌘/Ctrl+Enter to publish</span>
@@ -432,14 +446,17 @@
       // HEIC must become JPEG for browsers; keep quality high. Other formats upload unchanged.
       var HEIC_JPEG_QUALITY = 0.95;
       var MAX_BATCH_BYTES = 70 * 1024 * 1024; // under Cloudflare ~100MB request limit
-      // Unified ordered list: { type:'existing', url } | { type:'new', file, previewUrl }
+      // Preview blobs are separate from the original upload files.
       var photoItems = [];
       var coverPhotoItem = null;
       var allTrips = [];
       var editingId = null;
       var pendingScrollTripId = null;
-      var converting = false;
+      var previewQueue = [];
+      var processingPreviews = false;
+      var photoError = '';
       var dragFrom = null;
+      var dragOver = null;
       var endDateManual = false;
       var managePage = 1;
       var managePages = 1;
@@ -678,22 +695,32 @@
       var drop = document.getElementById('drop');
       var input = document.getElementById('photos');
       var photoList = document.getElementById('photo-list');
+      var photoStatus = document.getElementById('photo-status');
+      var clearSelected = document.getElementById('clear-photos');
+      var publishButton = document.getElementById('submit');
 
-      function revokePreviews() {
-        photoItems.forEach(function (item) {
-          if (item.previewUrl) {
-            try { URL.revokeObjectURL(item.previewUrl); } catch (e) {}
-            item.previewUrl = null;
-          }
-        });
+      function revokePreview(item) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        item.previewUrl = null;
       }
 
       function clearPhotos() {
-        revokePreviews();
+        photoItems.forEach(function (item) {
+          item.removed = true;
+          revokePreview(item);
+        });
         photoItems = [];
-        coverPhotoItem = null;
-        renderPhotoList();
+        previewQueue = [];
+        photoError = '';
+        photoList.replaceChildren();
+        clearDrag();
+        setCoverPhoto(null);
+        setStatus(photoStatus, '', '');
       }
+
+      clearSelected.addEventListener('click', function () {
+        if (!publishButton.disabled) clearPhotos();
+      });
 
       function normalizedPhotoUrl(url) {
         try {
@@ -704,28 +731,63 @@
         }
       }
 
-      function ensureCoverPhoto() {
-        if (photoItems.indexOf(coverPhotoItem) < 0) {
-          coverPhotoItem = photoItems.length ? photoItems[0] : null;
-        }
+      function setCoverPhoto(item) {
+        var previous = coverPhotoItem;
+        coverPhotoItem = item;
+        [previous, item].forEach(function (photo) {
+          if (!photo || !photo.tile) return;
+          var isCover = photo === item;
+          photo.tile.classList.toggle('cover-selected', isCover);
+          photo.coverButton.textContent = isCover ? 'Cover ✓' : 'Set cover';
+          photo.coverButton.title = isCover ? 'Current cover photo' : 'Use as cover photo';
+          photo.coverButton.setAttribute('aria-pressed', String(isCover));
+        });
+        clearSelected.classList.toggle('hidden', !!editingId || !photoItems.length);
       }
 
-      function renderPhotoList() {
-        ensureCoverPhoto();
-        photoList.innerHTML = '';
-        photoItems.forEach(function (item, idx) {
+      function clearDrag() {
+        if (dragFrom) dragFrom.tile.classList.remove('dragging');
+        if (dragOver) dragOver.classList.remove('drag-over');
+        dragFrom = null;
+        dragOver = null;
+      }
+
+      function removePhoto(item) {
+        var index = photoItems.indexOf(item);
+        if (index < 0) return;
+        if (dragFrom === item || dragOver === item.tile) clearDrag();
+        item.removed = true;
+        revokePreview(item);
+        photoItems.splice(index, 1);
+        item.tile.remove();
+        setCoverPhoto(coverPhotoItem === item ? photoItems[0] || null : coverPhotoItem);
+        updatePhotoStatus();
+      }
+
+      function appendPhoto(item) {
           var fig = document.createElement('figure');
           fig.draggable = true;
-          fig.dataset.index = String(idx);
-          fig.classList.toggle('cover-selected', item === coverPhotoItem);
+          item.tile = fig;
           var img = document.createElement('img');
+          img.draggable = false;
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          item.previewImage = img;
           if (item.type === 'existing') {
-            img.src = item.url;
+            var config = window.NATURE_CONFIG || {};
+            img.src = config.displayPhotoUrl ? config.displayPhotoUrl(item.url, 400) : item.url;
+            img.addEventListener('error', function () {
+              if (img.getAttribute('src') !== item.url) img.src = item.url;
+            }, { once: true });
             img.alt = '';
           } else {
-            if (!item.previewUrl) item.previewUrl = URL.createObjectURL(item.file);
-            img.src = item.previewUrl;
-            img.alt = item.file.name || 'new photo';
+            img.alt = item.file.name || 'New photo';
+            var label = document.createElement('span');
+            label.className = 'preview-label';
+            label.textContent = img.alt;
+            label.title = img.alt;
+            item.previewLabel = label;
+            fig.appendChild(label);
           }
           var btn = document.createElement('button');
           btn.type = 'button';
@@ -734,65 +796,65 @@
           btn.title = item.type === 'existing' ? 'Remove (deletes from R2 on save)' : 'Remove';
           btn.addEventListener('click', function (e) {
             e.stopPropagation();
-            if (item.previewUrl) {
-              try { URL.revokeObjectURL(item.previewUrl); } catch (err) {}
-            }
-            photoItems.splice(idx, 1);
-            if (coverPhotoItem === item) coverPhotoItem = photoItems[0] || null;
-            renderPhotoList();
+            if (!publishButton.disabled) removePhoto(item);
           });
           var coverBtn = document.createElement('button');
           coverBtn.type = 'button';
           coverBtn.className = 'cover-selector';
-          coverBtn.textContent = item === coverPhotoItem ? 'Cover ✓' : 'Set cover';
-          coverBtn.title = item === coverPhotoItem ? 'Current cover photo' : 'Use as cover photo';
-          coverBtn.setAttribute('aria-pressed', item === coverPhotoItem ? 'true' : 'false');
+          coverBtn.textContent = 'Set cover';
+          coverBtn.title = 'Use as cover photo';
+          coverBtn.setAttribute('aria-pressed', 'false');
+          item.coverButton = coverBtn;
           coverBtn.addEventListener('click', function (e) {
             e.stopPropagation();
-            coverPhotoItem = item;
-            renderPhotoList();
+            if (!publishButton.disabled) setCoverPhoto(item);
           });
           fig.appendChild(img);
           fig.appendChild(btn);
           fig.appendChild(coverBtn);
 
           fig.addEventListener('dragstart', function (e) {
-            dragFrom = idx;
+            if (publishButton.disabled) {
+              e.preventDefault();
+              return;
+            }
+            clearDrag();
+            dragFrom = item;
             fig.classList.add('dragging');
             e.dataTransfer.effectAllowed = 'move';
-            try { e.dataTransfer.setData('text/plain', String(idx)); } catch (err) {}
+            try { e.dataTransfer.setData('text/plain', 'Reorder photo'); } catch (err) {}
           });
-          fig.addEventListener('dragend', function () {
-            dragFrom = null;
-            fig.classList.remove('dragging');
-            photoList.querySelectorAll('.drag-over').forEach(function (el) {
-              el.classList.remove('drag-over');
-            });
-          });
+          fig.addEventListener('dragend', clearDrag);
           fig.addEventListener('dragover', function (e) {
+            if (!dragFrom || dragFrom === item) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
-            fig.classList.add('drag-over');
+            if (dragOver !== fig) {
+              if (dragOver) dragOver.classList.remove('drag-over');
+              dragOver = fig;
+              fig.classList.add('drag-over');
+            }
           });
-          fig.addEventListener('dragleave', function () {
+          fig.addEventListener('dragleave', function (e) {
+            if (fig.contains(e.relatedTarget)) return;
             fig.classList.remove('drag-over');
+            if (dragOver === fig) dragOver = null;
           });
           fig.addEventListener('drop', function (e) {
+            if (!dragFrom) return;
             e.preventDefault();
-            fig.classList.remove('drag-over');
-            var from = dragFrom;
-            if (from == null) {
-              try { from = Number(e.dataTransfer.getData('text/plain')); } catch (err) { from = null; }
-            }
-            var to = idx;
-            if (from == null || from === to || from < 0 || from >= photoItems.length) return;
-            var moved = photoItems.splice(from, 1)[0];
+            var moved = dragFrom;
+            clearDrag();
+            if (publishButton.disabled) return;
+            var from = photoItems.indexOf(moved);
+            var to = photoItems.indexOf(item);
+            if (from < 0 || to < 0 || from === to) return;
+            photoItems.splice(from, 1);
             photoItems.splice(to, 0, moved);
-            renderPhotoList();
+            photoList.insertBefore(moved.tile, from < to ? fig.nextSibling : fig);
           });
 
           photoList.appendChild(fig);
-        });
       }
 
       function isHeicLike(file) {
@@ -816,51 +878,93 @@
         return new File([blob], baseName(file.name) + '.jpg', { type: 'image/jpeg' });
       }
 
-      // Keep originals as-is. Only HEIC/HEIF needs conversion so browsers can display them.
-      async function normalizeFile(file) {
-        if (isHeicLike(file)) return toJpegFile(file);
-        return file;
+      async function makeThumbnail(file, item) {
+        var url = URL.createObjectURL(file);
+        var image = new Image();
+        var canvas;
+        try {
+          await new Promise(function (resolve, reject) {
+            image.onload = resolve;
+            image.onerror = reject;
+            image.src = url;
+          });
+          if (item.removed) return null;
+          var scale = Math.min(1, 200 / Math.max(image.naturalWidth, image.naturalHeight));
+          canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          var context = canvas.getContext('2d', { alpha: false });
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          return await new Promise(function (resolve) {
+            canvas.toBlob(resolve, 'image/jpeg', 0.82);
+          });
+        } finally {
+          image.removeAttribute('src');
+          URL.revokeObjectURL(url);
+          if (canvas) canvas.width = canvas.height = 0;
+        }
       }
 
-      async function addFiles(list) {
-        var status = document.getElementById('status');
+      function updatePhotoStatus() {
+        var pending = photoItems.filter(function (item) { return item.needsConversion; }).length;
+        if (photoError) setStatus(photoStatus, 'err', photoError);
+        else setStatus(photoStatus, '', pending ? 'Preparing ' + pending + ' HEIC ' + (pending === 1 ? 'photo…' : 'photos…') : '');
+      }
+
+      async function processPreviews() {
+        if (processingPreviews) return;
+        processingPreviews = true;
+        try {
+          while (previewQueue.length) {
+            var item = previewQueue.shift();
+            if (item.removed) continue;
+            if (item.needsConversion) {
+              try {
+                var jpeg = await toJpegFile(item.file);
+                if (item.removed) continue;
+                item.file = jpeg;
+                item.needsConversion = false;
+                updatePhotoStatus();
+              } catch (err) {
+                if (!item.removed) {
+                  photoError = 'Could not prepare ' + (item.file.name || 'photo') + '. Try exporting as JPEG.';
+                  removePhoto(item);
+                }
+                continue;
+              }
+            }
+            // Preview errors leave a filename tile and do not prevent using the file.
+            try {
+              var thumbnail = await makeThumbnail(item.file, item);
+              if (thumbnail && !item.removed) {
+                item.previewUrl = URL.createObjectURL(thumbnail);
+                item.previewImage.src = item.previewUrl;
+                item.previewLabel.hidden = true;
+              }
+            } catch (err) {}
+          }
+        } finally {
+          processingPreviews = false;
+        }
+      }
+
+      function addFiles(list) {
+        if (publishButton.disabled) return;
         var candidates = Array.from(list || []).filter(function (f) {
           return f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name);
         });
         if (!candidates.length) return;
 
-        converting = true;
-        var heicCount = candidates.filter(isHeicLike).length;
-        try {
-          for (var i = 0; i < candidates.length; i++) {
-            if (heicCount) {
-              setStatus(
-                status,
-                '',
-                'Preparing photo ' + (i + 1) + '/' + candidates.length + '…'
-              );
-            }
-            try {
-              var file = await normalizeFile(candidates[i]);
-              photoItems.push({ type: 'new', file: file, previewUrl: null });
-              if (!coverPhotoItem) coverPhotoItem = photoItems[0];
-            } catch (err) {
-              console.error(err);
-              setStatus(status, 'err', 'Could not prepare ' + (candidates[i].name || 'photo') + '. Try exporting as JPEG.');
-              converting = false;
-              renderPhotoList();
-              return;
-            }
-          }
-          if (heicCount) {
-            setStatus(status, 'ok', candidates.length + ' photo' + (candidates.length === 1 ? '' : 's') + ' ready (HEIC converted at high quality)');
-          } else {
-            setStatus(status, 'ok', candidates.length + ' original photo' + (candidates.length === 1 ? '' : 's') + ' ready');
-          }
-          renderPhotoList();
-        } finally {
-          converting = false;
-        }
+        photoError = '';
+        candidates.forEach(function (file) {
+          var item = { type: 'new', file: file, needsConversion: isHeicLike(file) };
+          photoItems.push(item);
+          appendPhoto(item);
+          previewQueue.push(item);
+        });
+        if (!coverPhotoItem) setCoverPhoto(photoItems[0]);
+        updatePhotoStatus();
+        processPreviews();
       }
 
       drop.addEventListener('click', function () { input.click(); });
@@ -925,6 +1029,7 @@
       }
 
       document.getElementById('cancel-edit').addEventListener('click', function () {
+        if (publishButton.disabled) return;
         resetForm();
         document.getElementById('tab-manage').click();
       });
@@ -947,10 +1052,10 @@
           return { type: 'existing', url: url };
         });
         var requestedCover = normalizedPhotoUrl(trip.coverPhoto || '');
-        coverPhotoItem = photoItems.find(function (item) {
+        photoItems.forEach(appendPhoto);
+        setCoverPhoto(photoItems.find(function (item) {
           return requestedCover && normalizedPhotoUrl(item.url) === requestedCover;
-        }) || photoItems[0] || null;
-        renderPhotoList();
+        }) || photoItems[0] || null);
         document.getElementById('submit').textContent = 'Save changes';
         document.getElementById('cancel-edit').classList.remove('hidden');
         document.getElementById('tab-add').click();
@@ -989,7 +1094,7 @@
         }
         localStorage.setItem('natureWorkerUrl', base);
 
-        if (converting) {
+        if (photoItems.some(function (item) { return item.needsConversion; })) {
           setStatus(status, 'err', 'Still preparing photos — wait a moment.');
           return;
         }

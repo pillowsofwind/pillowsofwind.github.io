@@ -45,6 +45,7 @@
         }
 
         .fun-wrapper {
+            --trip-jump-accent: #d97706;
             max-width: min(720px, 100%);
             margin: 0 auto;
             padding: 0;
@@ -266,8 +267,8 @@
         html[data-worker-trip-view="search"] .trip-jump-bar > button,
         .trip-jump.no-dates .trip-jump-bar > button { display: none; }
         .trip-jump.no-dates .trip-search { margin-left: auto; }
-        .trip-search-summary, .trip-search-snippet { margin: 10px 0 0; color: #555; }
-        .trip-search-snippet { font-size: 13px; }
+        .trip-search-summary { margin: 10px 0 12px; color: var(--trip-jump-accent); }
+        .trip-search-snippet { margin: 10px 0 0; color: #555; font-size: 13px; }
         .trip-place-tags {
             display: flex;
             flex-wrap: wrap;
@@ -384,7 +385,7 @@
         .trip-jump-oldest {
             flex-shrink: 0;
             padding-left: 12px;
-            color: #d97706;
+            color: var(--trip-jump-accent);
             font-weight: 500;
         }
 

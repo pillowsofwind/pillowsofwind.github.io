@@ -20,11 +20,13 @@
 
   extract(String(title || "").slice(0, 240));
   var opening = String(report || "").slice(0, 1600);
-  var heading = /^\s*\*\*([^*]+)\*\*/.exec(opening);
-  if (heading && /\s[-–—]\s/.test(heading[1])) {
-    var region = heading[1].split(/\s[-–—]\s/)[0].trim();
+  var heading = /^\s*(?:\*\*([^*]+)\*\*|([^\r\n]+))/.exec(opening);
+  var headingText = heading && (heading[1] || heading[2]);
+  if (headingText && /\s[-–—]\s/.test(headingText)) {
+    var region = headingText.split(/\s[-–—]\s/)[0].trim();
     if (/\b(?:Area|Mountains|Range|Cascades|Peninsula|Islands)$/.test(region)) add(region);
-    opening = opening.slice(heading[0].length);
+    // Keep scanning plain text so a first-line sentence can still yield places.
+    if (heading[1]) opening = opening.slice(heading[0].length);
   }
   for (var sentence of opening.split(/(?<!\bmt)[.!?]\s+|\n\s*\n/i).slice(0, 5)) {
     extract(sentence.split(/\b(?:views?\s+of|originally planned|originally planning|could see)\b/i)[0]);

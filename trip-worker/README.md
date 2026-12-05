@@ -37,3 +37,10 @@ deploying the version that reads Places. The migration adds an empty field;
 it does not automatically apply `scripts/proposed-trip-places.json`. For a
 reviewed backfill, `node scripts/prepare-trip-places.mjs` prints SQL that only
 fills empty Places fields and does not change reports or photos.
+
+The admin editor's **Suggest with AI** button uses the Worker's `AI` binding.
+The endpoint requires the existing admin password and sends only the trip
+title and up to 24,000 characters of report text to Workers AI. No suggestions
+are saved automatically. If AI is unavailable or the free quota is exhausted
+on Workers Free, the instant suggestions and manual field still work.
+On Workers Paid, usage beyond Cloudflare's free allowance can be billed.

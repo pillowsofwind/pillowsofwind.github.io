@@ -384,6 +384,10 @@
               aria-describedby="places-hint">
             <span class="hint" id="places-hint">Separate destinations, trails, and regions with commas. These help people find the trip.</span>
             <div class="actions" id="place-suggestions" aria-label="Suggested places"></div>
+            <div class="actions">
+              <button class="secondary" id="suggest-places-ai" type="button">Suggest with AI</button>
+              <span class="status" id="suggest-places-status" role="status"></span>
+            </div>
           </div>
         </div>
 
@@ -446,7 +450,7 @@
   </div>
 
   <script src="./javascripts/nature-config.js?v=img-cdn5"></script>
-  <script src="./javascripts/trip-place-suggestions.js?v=1"></script>
+  <script src="./javascripts/trip-place-suggestions.js?v=2"></script>
   <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script>
     (function () {
@@ -665,6 +669,7 @@
         reportEl.value = val.slice(0, start) + normalized + val.slice(end);
         var caret = start + normalized.length;
         reportEl.setSelectionRange(caret, caret);
+        reportEl.dispatchEvent(new Event('input', { bubbles: true }));
       });
 
       function wrapSelection(before, after, placeholder) {
@@ -697,6 +702,7 @@
           reportEl.value = val.slice(0, start) + lines + val.slice(end);
           reportEl.focus();
         }
+        reportEl.dispatchEvent(new Event('input', { bubbles: true }));
       });
 
       // Photos UI — unified list with drag reorder
@@ -1018,17 +1024,38 @@
       });
 
       var placesInput = document.getElementById('places');
+      var titleInput = document.getElementById('title');
       var suggestions = document.getElementById('place-suggestions');
+      var suggestAiButton = document.getElementById('suggest-places-ai');
+      var suggestAiStatus = document.getElementById('suggest-places-status');
       var suggestTimer;
+      var aiRequest;
+      var aiPlaces;
+
+      function clearAiSuggestions() {
+        if (aiRequest) aiRequest.abort();
+        aiRequest = null;
+        aiPlaces = null;
+        suggestAiButton.disabled = false;
+        setStatus(suggestAiStatus, '', '');
+      }
 
       function refreshPlaceSuggestions() {
         suggestions.replaceChildren();
-        if (!window.suggestTripPlaces) return;
-        var key = function (place) { return place.trim().toLowerCase().replace(/^mt\.?\s+/, 'mount '); };
+        var key = function (place) {
+          return place.trim().normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/^mt\.?\s+/, 'mount ');
+        };
         var selected = placesInput.value.split(',').map(function (place) { return place.trim(); }).filter(Boolean);
         if (selected.length >= 12) return;
-        window.suggestTripPlaces(document.getElementById('title').value, reportEl.value)
-          .filter(function (place) { return !selected.some(function (value) { return key(value) === key(place); }); })
+        var seen = new Set(selected.map(key));
+        var candidates = aiPlaces || (window.suggestTripPlaces && window.suggestTripPlaces(titleInput.value, reportEl.value)) || [];
+        candidates
+          .filter(function (place) {
+            var normalized = key(place);
+            if (seen.has(normalized)) return false;
+            seen.add(normalized);
+            return true;
+          })
           .forEach(function (place) {
             var button = document.createElement('button');
             button.type = 'button';
@@ -1043,8 +1070,58 @@
           });
       }
 
-      [document.getElementById('title'), reportEl, placesInput].forEach(function (field) {
+      suggestAiButton.addEventListener('click', async function () {
+        var title = titleInput.value;
+        var report = reportEl.value;
+        if (!title.trim() && !report.trim()) {
+          setStatus(suggestAiStatus, 'err', 'Enter a title or report first.');
+          return;
+        }
+        var password = adminPassword();
+        var base = workerUrl();
+        if (!password || !base) {
+          setStatus(suggestAiStatus, 'err', 'Set the Worker URL and admin password under Advanced.');
+          return;
+        }
+        var request = new AbortController();
+        aiRequest = request;
+        suggestAiButton.disabled = true;
+        setStatus(suggestAiStatus, '', 'Finding places…');
+        var timeout = setTimeout(function () { request.abort(); }, 30000);
+        try {
+          var res = await fetch(base + '/api/trip-place-suggestions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: title, report: report, password: password }),
+            signal: request.signal
+          });
+          var data = await res.json();
+          if (aiRequest !== request || title !== titleInput.value || report !== reportEl.value) return;
+          if (!res.ok) throw new Error(data.error || 'AI suggestions are unavailable.');
+          if (!Array.isArray(data.places) || data.places.some(function (place) { return typeof place !== 'string'; })) {
+            throw new Error('AI suggestions are unavailable.');
+          }
+          aiPlaces = data.places.length ? data.places : null;
+          refreshPlaceSuggestions();
+          setStatus(suggestAiStatus, '', !aiPlaces ? 'AI found no clear places.' :
+            suggestions.childElementCount ? 'Click a suggestion to add it.' : 'No new places to add.');
+        } catch (err) {
+          if (aiRequest === request) {
+            setStatus(suggestAiStatus, 'err', request.signal.aborted ? 'AI took too long. Try again.' :
+              err instanceof SyntaxError || err instanceof TypeError ? 'Could not reach AI suggestions.' : err.message);
+          }
+        } finally {
+          clearTimeout(timeout);
+          if (aiRequest === request) {
+            aiRequest = null;
+            suggestAiButton.disabled = false;
+          }
+        }
+      });
+
+      [titleInput, reportEl, placesInput].forEach(function (field) {
         field.addEventListener('input', function () {
+          if (field !== placesInput) clearAiSuggestions();
           clearTimeout(suggestTimer);
           suggestions.replaceChildren();
           suggestTimer = setTimeout(refreshPlaceSuggestions, 250);
@@ -1052,6 +1129,7 @@
       });
 
       function resetForm() {
+        clearAiSuggestions();
         editingId = null;
         endDateManual = false;
         document.getElementById('editId').value = '';
@@ -1079,6 +1157,7 @@
       });
 
       function fillForm(trip) {
+        clearAiSuggestions();
         editingId = trip.id;
         var start = dateFromTrip(trip);
         var end = endDateFromTrip(trip);

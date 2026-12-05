@@ -15,6 +15,14 @@ test("the editor proposes destinations from report leads but excludes views", ()
     ["Vesper Peak", "Mount Vesper"]);
 });
 
+test("the editor recognizes an unformatted region heading and still scans the report lead", () => {
+  assert.deepEqual(suggestPlaces("Above the Clouds",
+    "Eastern Olympic Mountains - Constance-Buckhorn Group\n\nWonderful snow-scrambling day on Mt. Townsend via the Little Quilcene TH."),
+  ["Eastern Olympic Mountains", "Mount Townsend", "Little Quilcene Trailhead"]);
+  assert.deepEqual(suggestPlaces("", "Started at Mount Si Trailhead - then hiked to Little Si."),
+    ["Mount Si Trailhead"]);
+});
+
 test("Places accept optional input, normalize whitespace and deduplicate", () => {
   assert.deepEqual(readPlaces(null), { places: [] });
   assert.deepEqual(readPlaces(" Mt. Townsend,, Little Quilcene   Trail\nmt. townsend "), {

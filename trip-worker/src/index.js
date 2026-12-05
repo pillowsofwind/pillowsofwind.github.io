@@ -3,6 +3,7 @@ import tripTemplate from "../../trip.html";
 import { pageSize, serveTripPage, siteOrigin } from "./trip-pages.mjs";
 import { rankTripMatches } from "./trip-search.mjs";
 import { readPlaces } from "./trip-places.mjs";
+import { suggestTripPlacesWithAI } from "./trip-places-ai.mjs";
 
 const DEFAULT_PUBLIC_BASE =
   "https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev";
@@ -990,6 +991,14 @@ async function handleRequest(request, env, ctx) {
 
     if (request.method === "GET" && url.pathname.startsWith("/img/")) {
       return serveResizedPhoto(request, env, ctx);
+    }
+
+    if (url.pathname === "/api/trip-place-suggestions" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      if (!body) return json({ error: "Invalid trip text." }, 400, request);
+      if (!checkPassword(request, env, body.password)) return json({ error: "Incorrect admin password." }, 401, request);
+      const { status, data } = await suggestTripPlacesWithAI(body, env.AI);
+      return json(data, status, request);
     }
 
     // Public: extract GPS from trip photos stored in R2

@@ -11,6 +11,9 @@ Git commit, a site rebuild, or a cache purge.
   render current D1 data as HTML. Existing query-string detail and archive URLs
   redirect to their clean URLs. Detail pages include an Open Graph cover when
   available.
+- `/trip.html?q=...` searches titles and report text, preferring the title and
+  opening paragraphs to passing mentions. Optional Places from the admin
+  editor rank above those inferred matches; untagged trips remain searchable.
 - All other main-site paths remain on GitHub Pages. The main domain must stay
   proxied through Cloudflare for its Worker routes to run.
 
@@ -28,3 +31,9 @@ npx wrangler deploy
 The first deploy in a new account also needs the configured D1 and R2 bindings,
 the D1 migrations, and the `ADMIN_PASSWORD` secret. Neither the static snapshot
 nor the legacy R2 `trips.json` is needed for the public Worker pages.
+
+For an existing deployment, apply D1 migration `0003_trip_places.sql` before
+deploying the version that reads Places. The migration adds an empty field;
+it does not automatically apply `scripts/proposed-trip-places.json`. For a
+reviewed backfill, `node scripts/prepare-trip-places.mjs` prints SQL that only
+fills empty Places fields and does not change reports or photos.

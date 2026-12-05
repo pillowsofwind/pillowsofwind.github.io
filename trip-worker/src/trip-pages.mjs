@@ -1,8 +1,9 @@
 import initConfig from "../../javascripts/nature-config.js";
 import initRenderer from "../../javascripts/nature-trips.js";
+import { maxSearchLength } from "./trip-search.mjs";
 
 export const siteOrigin = "https://rongwuxu.com";
-const rendererScript = "/trips/_assets/nature-trips-v1.js";
+const rendererScript = "/trips/_assets/nature-trips-v3.js";
 const browser = {};
 initConfig(browser);
 initRenderer(browser);
@@ -26,11 +27,16 @@ function replaceRegion(html, name, content) {
 
 export function parseTripPath(url) {
   const { pathname, searchParams } = url;
-  if (pathname === rendererScript) return { asset: true };
+  if (/^\/trips\/_assets\/nature-trips-v[123]\.js$/.test(pathname)) return { asset: true };
   let match;
   if (pathname === "/trip.html") {
     if (searchParams.has("trip")) {
       return detailPath(searchParams.get("trip"));
+    }
+    const query = (searchParams.get("q") || "").trim().slice(0, maxSearchLength).trimEnd();
+    if (query) {
+      const page = archivePath(searchParams.get("page") || "1")?.page || 1;
+      return { page, query, canonical: "/trip.html" };
     }
     const chunk = searchParams.get("chunk");
     return archivePath(searchParams.get("page") ?? (chunk === null ? "1" : String(Number(chunk) + 1)));
@@ -88,7 +94,9 @@ function renderDocument(template, route, view) {
       `<meta name="description" content="${escape(view.description)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, () =>
       `<link rel="canonical" href="${escape(canonical)}">\n    ${previewTags}\n    ` +
-      `<meta name="twitter:card" content="${view.image ? "summary_large_image" : "summary"}">`);
+      `<meta name="twitter:card" content="${view.image ? "summary_large_image" : "summary"}">` +
+      (route.query ? '\n    <meta name="robots" content="noindex, follow">' : ""));
+  html = replaceRegion(html, "trip-search", route.id ? "" : searchForm(route.query));
   html = replaceRegion(html, "static-trips", view.content);
   html = replaceRegion(html, "static-chunk-nav", view.nav || "");
   return html;
@@ -140,6 +148,54 @@ function archiveView(trips, page, pages) {
   };
 }
 
+function searchForm(query = "") {
+  return `<details class="trip-search" id="trip-search">
+    <summary>
+      <svg class="trip-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>
+      </svg>
+      Search
+    </summary>
+    <form class="trip-search-panel" role="search" method="get" action="/trip.html#trip-search">
+    <div class="trip-search-controls">
+      <input id="trip-search-query" type="search" name="q" maxlength="${maxSearchLength}" value="${escape(query)}"
+        aria-label="Search trips" placeholder="Search by place, e.g., &quot;Mt Daniel&quot;">
+      <button type="submit">Search</button>
+    </div>
+    ${query ? '<a class="trip-search-clear" href="/trip.html#trip-search">Clear</a>' : ""}
+    </form>
+  </details>`;
+}
+
+function searchHref(query, page) {
+  const params = new URLSearchParams({ q: query });
+  if (page > 1) params.set("page", String(page));
+  return `/trip.html?${params}#trip-search`;
+}
+
+function searchView(query, { trips, page, pages, total }) {
+  const summary = total ? `${total} ${total === 1 ? "trip" : "trips"} found` : "No trips found";
+  const nav = (target, label, enabled) => enabled
+    ? `<a class="trip-chunk-link" href="${escape(searchHref(query, target))}">${label}</a>`
+    : `<span class="trip-chunk-link is-disabled">${label}</span>`;
+  return {
+    attributes: { "data-worker-trip-view": "search", "data-trip-view": "archive", "data-trip-chunk": "0" },
+    title: `Search trips — ${query} | Rongwu Xu`,
+    description: "Search the trip archive by destination or keyword.",
+    content: `<p class="trip-search-summary">${summary} for “${escape(query)}”.</p>` +
+      (trips.length ? `<div class="trip-chunk" data-chunk="0">${
+        trips.map((trip, index) => renderer.renderTripCard(renderer.normalizeTrip(trip), {
+          snippet: trip.snippet, eager: index === 0,
+        })).join("")
+      }</div>` : '<p>Try another peak, trail, lake, or region.</p>'),
+    nav: pages > 1
+      ? `<div class="trip-chunk-bar-set"><div class="trip-chunk-bar">${nav(page - 1, "Previous", page > 1)}` +
+        `<span class="trip-chunk-label">Page ${page} of ${pages}</span>${nav(page + 1, "Next", page < pages)}</div></div>`
+      : "",
+  };
+}
+
 export async function serveTripPage(request, template, data) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
@@ -156,6 +212,12 @@ export async function serveTripPage(request, template, data) {
     if (route?.id) {
       const trip = await data.trip(route.id);
       if (trip) view = detailView(trip, await data.archivePage(trip));
+    } else if (route?.query) {
+      const result = await data.search(route.query, route.page);
+      if (result.page !== route.page) {
+        return Response.redirect(siteOrigin + searchHref(route.query, result.page), 302);
+      }
+      view = searchView(route.query, result);
     } else if (route?.page) {
       const result = await data.archive(route.page);
       if (route.page === result.pagination.page) {

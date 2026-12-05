@@ -378,6 +378,13 @@
             <textarea id="report" name="report" placeholder="What happened, conditions, notes…&#10;&#10;Formatting: **bold**, *italic*, [text](https://…), blank line = new paragraph"></textarea>
             <span class="hint">Supports simple Markdown: **bold**, *italic*, links, and lists.</span>
           </div>
+          <div class="field">
+            <label for="places">Places (optional)</label>
+            <input id="places" name="places" type="text" placeholder="Mount Townsend, Little Quilcene Trail"
+              aria-describedby="places-hint">
+            <span class="hint" id="places-hint">Separate destinations, trails, and regions with commas. These help people find the trip.</span>
+            <div class="actions" id="place-suggestions" aria-label="Suggested places"></div>
+          </div>
         </div>
 
         <div class="card">
@@ -439,6 +446,7 @@
   </div>
 
   <script src="./javascripts/nature-config.js?v=img-cdn5"></script>
+  <script src="./javascripts/trip-place-suggestions.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script>
     (function () {
@@ -1009,12 +1017,48 @@
         }
       });
 
+      var placesInput = document.getElementById('places');
+      var suggestions = document.getElementById('place-suggestions');
+      var suggestTimer;
+
+      function refreshPlaceSuggestions() {
+        suggestions.replaceChildren();
+        if (!window.suggestTripPlaces) return;
+        var key = function (place) { return place.trim().toLowerCase().replace(/^mt\.?\s+/, 'mount '); };
+        var selected = placesInput.value.split(',').map(function (place) { return place.trim(); }).filter(Boolean);
+        if (selected.length >= 12) return;
+        window.suggestTripPlaces(document.getElementById('title').value, reportEl.value)
+          .filter(function (place) { return !selected.some(function (value) { return key(value) === key(place); }); })
+          .forEach(function (place) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'secondary';
+            button.textContent = '+ ' + place;
+            button.addEventListener('click', function () {
+              placesInput.value = selected.concat(place).join(', ');
+              refreshPlaceSuggestions();
+              placesInput.focus();
+            });
+            suggestions.appendChild(button);
+          });
+      }
+
+      [document.getElementById('title'), reportEl, placesInput].forEach(function (field) {
+        field.addEventListener('input', function () {
+          clearTimeout(suggestTimer);
+          suggestions.replaceChildren();
+          suggestTimer = setTimeout(refreshPlaceSuggestions, 250);
+        });
+      });
+
       function resetForm() {
         editingId = null;
         endDateManual = false;
         document.getElementById('editId').value = '';
         document.getElementById('title').value = '';
         document.getElementById('report').value = '';
+        document.getElementById('places').value = '';
+        refreshPlaceSuggestions();
         document.getElementById('date').value = todayISO();
         document.getElementById('endDate').value = todayISO();
         document.getElementById('endDate').min = todayISO();
@@ -1045,6 +1089,8 @@
         document.getElementById('endDate').value = end;
         document.getElementById('endDate').min = start;
         document.getElementById('report').value = trip.report || '';
+        document.getElementById('places').value = Array.isArray(trip.places) ? trip.places.join(', ') : '';
+        refreshPlaceSuggestions();
         setSelectedTags(trip.tags || []);
         clearPhotos();
         photoItems = (trip.photos || []).map(function (photo) {
@@ -1124,6 +1170,7 @@
         function appendMeta(fd) {
           fd.append('password', password);
           fd.append('title', document.getElementById('title').value.trim());
+          fd.append('places', document.getElementById('places').value.trim());
           fd.append('date', document.getElementById('date').value);
           fd.append('endDate', document.getElementById('endDate').value);
           fd.append('report', document.getElementById('report').value.trim());

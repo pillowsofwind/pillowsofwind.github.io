@@ -276,6 +276,16 @@
     );
   }
 
+  function renderPlaceTags(places, linked) {
+    if (!Array.isArray(places) || !places.length) return "";
+    return '<ul class="trip-place-tags" aria-label="Places">' + places.map(function (place) {
+      return '<li>' + (linked
+        ? '<a class="trip-place-tag" href="/trip.html?q=' + encodeURIComponent(place) +
+          '#trip-search">' + escapeHtml(place) + '</a>'
+        : '<span class="trip-place-tag">' + escapeHtml(place) + '</span>') + '</li>';
+    }).join("") + '</ul>';
+  }
+
   function renderTrip(trip, opts) {
     opts = opts || {};
     var titleTag = opts.detail ? "h1" : "div";
@@ -368,6 +378,7 @@
       titleTag +
       ">" +
       meta +
+      renderPlaceTags(trip.places, true) +
       report +
       gallery +
       "</article>"
@@ -432,6 +443,8 @@
         : "") +
       renderTags(trip.tags) +
       "</div>" +
+      renderPlaceTags(trip.places, false) +
+      (opts.snippet ? '<p class="trip-search-snippet">' + escapeHtml(opts.snippet) + '</p>' : "") +
       "</div></a></article>"
     );
   }
@@ -890,8 +903,9 @@
       });
     });
 
+    nav.classList.toggle("no-dates", !months.length);
     if (!months.length) {
-      nav.hidden = true;
+      nav.hidden = !document.getElementById("trip-search");
       panel.innerHTML = "";
       return;
     }
@@ -937,6 +951,8 @@
     setOpen(false);
 
     toggle.onclick = function () {
+      var search = document.getElementById("trip-search");
+      if (search) search.open = false;
       setOpen(toggle.getAttribute("aria-expanded") !== "true");
     };
 
@@ -1210,6 +1226,7 @@
     normalizeTrip: normalizeTrip,
     buildArchiveHtml: buildArchiveHtml,
     renderTrip: renderTrip,
+    renderTripCard: renderTripCard,
     renderAll: renderAll,
     hashTrips: hashTrips,
     archivePageHref: archivePageHref,
@@ -1222,9 +1239,35 @@
     var serverView = document.documentElement.getAttribute("data-worker-trip-view");
     if (serverView) {
       if (serverView === "error") return;
+      var search = document.getElementById("trip-search");
+      if (search) {
+        var summary = search.querySelector("summary");
+        var input = search.querySelector("input");
+        search.addEventListener("toggle", function () {
+          if (!search.open) return;
+          var dates = document.getElementById("trip-jump-toggle");
+          if (dates && dates.getAttribute("aria-expanded") === "true") {
+            // Close only the date panel; its button also closes Search on click.
+            document.getElementById("trip-jump-panel").hidden = true;
+            document.getElementById("trip-jump").classList.remove("is-open");
+            dates.setAttribute("aria-expanded", "false");
+          }
+          input.focus();
+        });
+        search.addEventListener("keydown", function (event) {
+          if (event.key !== "Escape" || !search.open) return;
+          event.preventDefault();
+          search.open = false;
+          summary.focus();
+        });
+        document.addEventListener("click", function (event) {
+          if (search.open && !search.contains(event.target)) search.open = false;
+        });
+      }
       activateImages(target);
       layoutGalleries(target);
       initTips(document);
+      if (serverView === "search") return;
       if (serverView === "detail") {
         var mapData = document.getElementById("worker-trip-map-data");
         if (mapData && typeof window.bindNatureMapButtons === "function") {

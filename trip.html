@@ -190,6 +190,105 @@
             color: #888;
         }
 
+        .trip-search {
+            flex: none;
+            margin-left: 12px;
+        }
+        .trip-search > summary {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            list-style: none;
+            color: #39c;
+            font-size: var(--trip-jump-font-size);
+            font-weight: 500;
+            cursor: pointer;
+            padding: 2px 0;
+        }
+        .trip-search > summary::-webkit-details-marker { display: none; }
+        .trip-search > summary:hover, .trip-search[open] > summary { color: #069; }
+        .trip-search-panel {
+            position: absolute;
+            right: 0;
+            top: 100%;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: min(100%, 380px);
+            box-sizing: border-box;
+            padding: 2px 6px;
+            border: 1px solid #e5e5e5;
+            background: #fff;
+            box-shadow: 0 3px 8px rgb(0 0 0 / 8%);
+        }
+        .trip-search-controls {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            min-width: 0;
+            border-bottom: 1px solid #d8e0e3;
+        }
+        .trip-search-controls:focus-within {
+            border-color: #527b8d;
+            background: #fff;
+        }
+        .trip-search-icon { flex: none; }
+        .trip-search input {
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            padding: 3px 4px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 13px;
+        }
+        .trip-search input:focus { outline: none; }
+        .trip-search button {
+            flex: none;
+            min-height: 28px;
+            padding: 0 6px;
+            border: 0;
+            color: #39c;
+            background: transparent;
+            cursor: pointer;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .trip-search button:hover { color: #069; background: #e7eef1; }
+        .trip-search-clear { flex: none; white-space: nowrap; font-size: 13px; }
+        .trip-search-back { display: none; }
+        html[data-worker-trip-view="search"] .trip-search-back {
+            display: inline;
+            margin-right: auto;
+        }
+        html[data-worker-trip-view="search"] .trip-jump-bar > button,
+        .trip-jump.no-dates .trip-jump-bar > button { display: none; }
+        .trip-jump.no-dates .trip-search { margin-left: auto; }
+        .trip-search-summary, .trip-search-snippet { margin: 10px 0 0; color: #555; }
+        .trip-search-snippet { font-size: 13px; }
+        .trip-place-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            list-style: none;
+            margin: 8px 0;
+            padding: 0;
+        }
+        .trip-place-tag {
+            display: inline-block;
+            border-radius: 999px;
+            padding: 2px 8px;
+            background: #edf4f7;
+            color: #265262;
+            font-size: 12px;
+        }
+        a.trip-place-tag:hover, a.trip-place-tag:focus-visible { text-decoration: underline; }
+        html[data-worker-trip-view="search"] :is(
+            .trip-lede, .trip-lede-more, .trip-lede-photo, .peak-map-figure, .peak-map, .activity-key
+        ) { display: none; }
+
         /* Each URL contains only its own archive page. */
         #trips-list .trip-chunk {
             display: grid;
@@ -234,6 +333,7 @@
         }
 
         .trip-jump-bar {
+            --trip-jump-font-size: 14px;
             display: flex;
             align-items: center;
             gap: 0;
@@ -247,7 +347,7 @@
             border: 0;
             background: transparent;
             font: inherit;
-            font-size: 14px;
+            font-size: var(--trip-jump-font-size);
             color: #888;
             cursor: pointer;
             padding: 2px 0;
@@ -1408,12 +1508,14 @@
                 archive</a></div>
     </nav>
     <main class="fun-wrapper">
-        <nav class="trip-jump" id="trip-jump" aria-label="Jump to trip dates">
+        <nav class="trip-jump" id="trip-jump" aria-label="Trip archive navigation">
             <div class="trip-jump-bar">
                 <button type="button" class="trip-jump-toggle" id="trip-jump-toggle" aria-expanded="false"
                     aria-controls="trip-jump-panel">Jump to date</button>
                 <button type="button" class="trip-jump-top" id="trip-jump-top">Latest</button>
                 <button type="button" class="trip-jump-oldest" id="trip-jump-oldest">Oldest</button>
+                <a class="trip-search-back" href="/trip.html">All trips</a>
+                <!-- trip-search:start --><!-- trip-search:end -->
             </div>
             <div class="trip-jump-panel" id="trip-jump-panel" hidden></div>
         </nav>

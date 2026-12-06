@@ -1,0 +1,1 @@
+ALTER TABLE trips ADD COLUMN places_json TEXT NOT NULL DEFAULT '[]';

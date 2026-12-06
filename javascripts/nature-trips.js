@@ -1,4 +1,7 @@
-(function () {
+(function (init) {
+  if (typeof module === "object" && module.exports) module.exports = init;
+  else init(window);
+})(function (window) {
   var TAG_LABELS = {
     scrambling: "scrambling",
   };
@@ -273,6 +276,16 @@
     );
   }
 
+  function renderPlaceTags(places, linked) {
+    if (!Array.isArray(places) || !places.length) return "";
+    return '<ul class="trip-place-tags" aria-label="Places">' + places.map(function (place) {
+      return '<li>' + (linked
+        ? '<a class="trip-place-tag" href="/trip.html?q=' + encodeURIComponent(place) +
+          '#trip-search">' + escapeHtml(place) + '</a>'
+        : '<span class="trip-place-tag">' + escapeHtml(place) + '</span>') + '</li>';
+    }).join("") + '</ul>';
+  }
+
   function renderTrip(trip, opts) {
     opts = opts || {};
     var titleTag = opts.detail ? "h1" : "div";
@@ -365,6 +378,7 @@
       titleTag +
       ">" +
       meta +
+      renderPlaceTags(trip.places, true) +
       report +
       gallery +
       "</article>"
@@ -429,6 +443,8 @@
         : "") +
       renderTags(trip.tags) +
       "</div>" +
+      renderPlaceTags(trip.places, false) +
+      (opts.snippet ? '<p class="trip-search-snippet">' + escapeHtml(opts.snippet) + '</p>' : "") +
       "</div></a></article>"
     );
   }
@@ -571,14 +587,18 @@
     return a || b;
   }
 
+  function archivePageHref(index) {
+    return index <= 0
+      ? "/trip.html#trip-chunk-start"
+      : "/trips/page/" + (index + 1) + "/#trip-chunk-start";
+  }
+
   function chunkHref(index, baseHref) {
     if (
       !baseHref &&
       document.documentElement.hasAttribute("data-static-trip-page")
     ) {
-      return index <= 0
-        ? "/trip.html#trip-chunk-start"
-        : "/trips/page/" + (index + 1) + "/#trip-chunk-start";
+      return archivePageHref(index);
     }
     var url = new URL(baseHref || location.href);
     url.searchParams.delete("trip");
@@ -883,8 +903,9 @@
       });
     });
 
+    nav.classList.toggle("no-dates", !months.length);
     if (!months.length) {
-      nav.hidden = true;
+      nav.hidden = !document.getElementById("trip-search");
       panel.innerHTML = "";
       return;
     }
@@ -930,6 +951,8 @@
     setOpen(false);
 
     toggle.onclick = function () {
+      var search = document.getElementById("trip-search");
+      if (search) search.open = false;
       setOpen(toggle.getAttribute("aria-expanded") !== "true");
     };
 
@@ -1109,18 +1132,21 @@
     return h.toString(16);
   }
 
-  function chunkBarHtml(chunks, index, baseHref) {
+  function chunkBarHtml(chunks, index, baseHref, cleanLinks) {
     var label = escapeHtml(chunkRangeLabel(chunks[index] || { trips: [] }));
+    function href(i) {
+      return cleanLinks ? archivePageHref(i) : chunkHref(i, baseHref);
+    }
     var newer =
       index > 0
         ? '<a class="trip-chunk-link" href="' +
-          escapeHtml(chunkHref(index - 1, baseHref)) +
+          escapeHtml(href(index - 1)) +
           '">Newer</a>'
         : '<span class="trip-chunk-link is-disabled">Newer</span>';
     var older =
       index < chunks.length - 1
         ? '<a class="trip-chunk-link" href="' +
-          escapeHtml(chunkHref(index + 1, baseHref)) +
+          escapeHtml(href(index + 1)) +
           '">Older</a>'
         : '<span class="trip-chunk-link is-disabled">Older</span>';
     return (
@@ -1200,13 +1226,68 @@
     normalizeTrip: normalizeTrip,
     buildArchiveHtml: buildArchiveHtml,
     renderTrip: renderTrip,
+    renderTripCard: renderTripCard,
     renderAll: renderAll,
     hashTrips: hashTrips,
+    archivePageHref: archivePageHref,
+    chunkBarHtml: chunkBarHtml,
   };
 
   window.renderNatureTrips = async function (targetSelector) {
     var target = document.querySelector(targetSelector);
     if (!target) return;
+    var serverView = document.documentElement.getAttribute("data-worker-trip-view");
+    if (serverView) {
+      if (serverView === "error") return;
+      var search = document.getElementById("trip-search");
+      if (search) {
+        var summary = search.querySelector("summary");
+        var input = search.querySelector("input");
+        search.addEventListener("toggle", function () {
+          if (!search.open) return;
+          var dates = document.getElementById("trip-jump-toggle");
+          if (dates && dates.getAttribute("aria-expanded") === "true") {
+            // Close only the date panel; its button also closes Search on click.
+            document.getElementById("trip-jump-panel").hidden = true;
+            document.getElementById("trip-jump").classList.remove("is-open");
+            dates.setAttribute("aria-expanded", "false");
+          }
+          input.focus();
+        });
+        search.addEventListener("keydown", function (event) {
+          if (event.key !== "Escape" || !search.open) return;
+          event.preventDefault();
+          search.open = false;
+          summary.focus();
+        });
+        document.addEventListener("click", function (event) {
+          if (search.open && !search.contains(event.target)) search.open = false;
+        });
+      }
+      activateImages(target);
+      layoutGalleries(target);
+      initTips(document);
+      if (serverView === "search") return;
+      if (serverView === "detail") {
+        var mapData = document.getElementById("worker-trip-map-data");
+        if (mapData && typeof window.bindNatureMapButtons === "function") {
+          var trip = JSON.parse(mapData.textContent);
+          var tripsById = Object.create(null);
+          tripsById[trip.id] = trip;
+          window.bindNatureMapButtons(target, tripsById);
+        }
+      } else {
+        var page = Number(document.documentElement.getAttribute("data-static-trip-page"));
+        var count = Number(document.documentElement.getAttribute("data-worker-trip-pages"));
+        mountTripJumpNav(tocFromChunk(target), { chunkIndex: page - 1, chunkCount: count });
+        var hash = location.hash.slice(1);
+        if (hash === "trip-chunk-start") requestAnimationFrame(scrollToChunkStart);
+        else if (hash && document.getElementById(hash)) {
+          requestAnimationFrame(function () { scrollToTripId(hash); });
+        } else if (page > 1) requestAnimationFrame(scrollToChunkStart);
+      }
+      return;
+    }
     var config = window.NATURE_CONFIG || {};
     var budget = Number(config.tripPageSize);
     if (!isFinite(budget) || budget < 1) budget = 8;
@@ -1386,4 +1467,4 @@
       console.error(err);
     }
   };
-})();
+});

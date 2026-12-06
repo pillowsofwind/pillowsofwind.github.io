@@ -1,4 +1,10 @@
 import exifr from "exifr";
+import tripTemplate from "../../trip.html";
+import { pageSize, serveTripPage, siteOrigin } from "./trip-pages.mjs";
+import { rankTripMatches } from "./trip-search.mjs";
+import { readPlaces } from "./trip-places.mjs";
+import { suggestTripPlacesWithAI } from "./trip-places-ai.mjs";
+import { serveMobilePeakMap } from "./peak-map.mjs";
 
 const DEFAULT_PUBLIC_BASE =
   "https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev";
@@ -413,6 +419,7 @@ function tripFromRow(row, summaryOnly = false) {
     month: row.month,
     title: row.title,
     tags: parseJsonField(row.tags_json, []),
+    places: parseJsonField(row.places_json, []),
     photos: summaryOnly ? (coverPhoto ? [coverPhoto] : []) : photos,
     photoCount: photos.length,
     coverPhoto,
@@ -436,6 +443,7 @@ function tripBindings(trip) {
     trip.month,
     trip.title,
     JSON.stringify(trip.tags || []),
+    JSON.stringify(trip.places || []),
     trip.report || "",
     JSON.stringify(trip.photos || []),
     trip.coverPhoto || "",
@@ -449,13 +457,13 @@ function tripBindings(trip) {
 async function putTrip(env, trip) {
   await env.DB.prepare(
     `INSERT INTO trips (
-      id, date, end_date, year, month, title, tags_json, report, photos_json,
+      id, date, end_date, year, month, title, tags_json, places_json, report, photos_json,
       cover_photo, photo_locations_json, photo_dimensions_json, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       date=excluded.date, end_date=excluded.end_date, year=excluded.year,
       month=excluded.month, title=excluded.title, tags_json=excluded.tags_json,
-      report=excluded.report, photos_json=excluded.photos_json,
+      places_json=excluded.places_json, report=excluded.report, photos_json=excluded.photos_json,
       cover_photo=excluded.cover_photo,
       photo_locations_json=excluded.photo_locations_json,
       photo_dimensions_json=excluded.photo_dimensions_json,
@@ -463,25 +471,51 @@ async function putTrip(env, trip) {
   ).bind(...tripBindings(trip)).run();
 }
 
+async function readTrip(env, id) {
+  const row = await env.DB.prepare("SELECT * FROM trips WHERE id = ?").bind(id).first();
+  return row ? tripFromRow(row) : null;
+}
+
 async function getTrip(env, id, base) {
   try {
-    const row = await env.DB.prepare("SELECT * FROM trips WHERE id = ?")
-      .bind(id)
-      .first();
-    if (row) return tripFromRow(row);
+    return await readTrip(env, id);
   } catch {
     const legacy = await loadLegacyTrips(env, base);
     return (legacy.trips || []).find((trip) => trip.id === id) || null;
   }
-  return null;
 }
 
 async function archivePageForTrip(env, trip, limit = 8) {
   const row = await env.DB.prepare(
     `SELECT COUNT(*) AS newer FROM trips
-     WHERE date > ? OR (date = ? AND title > ?)`
-  ).bind(trip.date, trip.date, trip.title).first();
+     WHERE date > ? OR (date = ? AND (title > ? OR (title = ? AND id > ?)))`
+  ).bind(trip.date, trip.date, trip.title, trip.title, trip.id).first();
   return Math.floor((Number(row?.newer) || 0) / limit) + 1;
+}
+
+const TRIP_SUMMARY_COLUMNS = `id, date, end_date, year, month, title, tags_json, places_json, photos_json,
+  cover_photo, photo_dimensions_json, created_at, updated_at`;
+
+async function searchTripArchive(env, query, requestedPage) {
+  const { results } = await env.DB.prepare("SELECT id, date, title, report, places_json FROM trips").all();
+  const matches = rankTripMatches(results.map((row) => ({
+    ...row, places: parseJsonField(row.places_json, []),
+  })), query);
+  const total = matches.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, pages);
+  const selected = matches.slice((page - 1) * pageSize, page * pageSize);
+  if (!selected.length) return { trips: [], page, pages, total };
+  const ids = selected.map((item) => item.id);
+  const rows = await env.DB.prepare(
+    `SELECT ${TRIP_SUMMARY_COLUMNS} FROM trips WHERE id IN (${ids.map(() => "?").join(", ")})`
+  ).bind(...ids).all();
+  const byId = new Map(rows.results.map((row) => [row.id, row]));
+  const trips = selected.flatMap((item) => {
+    const row = byId.get(item.id);
+    return row ? [{ ...tripFromRow(row, true), snippet: item.snippet }] : [];
+  });
+  return { trips, page, pages, total };
 }
 
 async function listTrips(env, base, opts = {}) {
@@ -502,10 +536,9 @@ async function listTrips(env, base, opts = {}) {
     const effectivePage = all ? 1 : Math.min(page, pages);
     const offset = all ? 0 : (effectivePage - 1) * limit;
     const rows = await env.DB.prepare(
-      `SELECT id, date, end_date, year, month, title, tags_json, photos_json,
-        cover_photo, photo_dimensions_json, created_at, updated_at
+      `SELECT ${TRIP_SUMMARY_COLUMNS}
        FROM trips${where}
-       ORDER BY date DESC, title DESC
+       ORDER BY date DESC, title DESC, id DESC
        LIMIT ? OFFSET ?`
     ).bind(...bindings, limit, offset).all();
     return {
@@ -518,7 +551,8 @@ async function listTrips(env, base, opts = {}) {
         pages,
       },
     };
-  } catch {
+  } catch (err) {
+    if (opts.allowLegacy === false) throw err;
     const legacy = await loadLegacyTrips(env, base);
     let trips = legacy.trips || [];
     if (search) {
@@ -935,6 +969,23 @@ async function handleRequest(request, env, ctx) {
     const url = new URL(request.url);
     const base = publicBase(env);
 
+    if (request.method === "GET" && url.pathname === "/trips/peak-map/") {
+      return serveMobilePeakMap();
+    }
+
+    if (url.hostname === new URL(siteOrigin).hostname) {
+      if (url.pathname === "/trip.html" || url.pathname.startsWith("/trips/")) {
+        return serveTripPage(request, tripTemplate, {
+          trip: (id) => readTrip(env, id),
+          archivePage: (trip) => archivePageForTrip(env, trip, pageSize),
+          archive: (page) => listTrips(env, base, { page, limit: pageSize, allowLegacy: false }),
+          search: (query, page) => searchTripArchive(env, query, page),
+          asset: () => env.TRIP_ASSETS.fetch(new Request(new URL("/nature-trips.js", url), request)),
+        });
+      }
+      return fetch(request);
+    }
+
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
@@ -945,6 +996,14 @@ async function handleRequest(request, env, ctx) {
 
     if (request.method === "GET" && url.pathname.startsWith("/img/")) {
       return serveResizedPhoto(request, env, ctx);
+    }
+
+    if (url.pathname === "/api/trip-place-suggestions" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      if (!body) return json({ error: "Invalid trip text." }, 400, request);
+      if (!checkPassword(request, env, body.password)) return json({ error: "Incorrect admin password." }, 401, request);
+      const { status, data } = await suggestTripPlacesWithAI(body, env.AI);
+      return json(data, status, request);
     }
 
     // Public: extract GPS from trip photos stored in R2
@@ -1005,6 +1064,8 @@ async function handleRequest(request, env, ctx) {
           parseTripDate(form.get("endDate")) || date;
         const report = String(form.get("report") || "").trim();
         const tags = parseTags(form.get("tags"));
+        const { places, error: placesError } = readPlaces(form.get("places"));
+        if (placesError) return json({ error: placesError }, 400, request);
         const requestedCover = form.get("coverPhoto");
         const err = validateTripFields({ title, date, endDate });
         if (err) return json({ error: err }, 400, request);
@@ -1036,6 +1097,7 @@ async function handleRequest(request, env, ctx) {
           month,
           title,
           tags,
+          places,
           report,
           photos: uploaded.photoUrls,
           coverPhoto: resolveCoverPhoto(
@@ -1106,6 +1168,10 @@ async function handleRequest(request, env, ctx) {
           form.get("tags") != null
             ? parseTags(form.get("tags"))
             : existing.tags || [];
+        const { places, error: placesError } = form.has("places")
+          ? readPlaces(form.get("places"))
+          : { places: existing.places || [] };
+        if (placesError) return json({ error: placesError }, 400, request);
 
         const fieldErr = validateTripFields({ title, date, endDate });
         if (fieldErr) return json({ error: fieldErr }, 400, request);
@@ -1209,6 +1275,7 @@ async function handleRequest(request, env, ctx) {
           year,
           month,
           tags,
+          places,
           report,
           photos,
           coverPhoto,

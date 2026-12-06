@@ -1,6 +1,10 @@
-// Nature trips config — edit after Worker deploy
+// Nature trips config, shared by the browser and the trip Worker.
+(function (init) {
+  if (typeof module === "object" && module.exports) module.exports = init;
+  else init(window);
+})(function (window) {
 window.NATURE_CONFIG = {
-  // Primary: Worker API (CORS-safe; reads live trips.json from R2)
+  // Primary: live trips from the Worker's D1 database.
   tripsUrl: "https://photos.rongwuxu.com/api/trips",
   // Fallback if Worker is down
   tripsFallbackUrl: "./data/trips.json",
@@ -68,3 +72,4 @@ window.NATURE_CONFIG = {
     }).join(", ");
   };
 })(window.NATURE_CONFIG);
+});

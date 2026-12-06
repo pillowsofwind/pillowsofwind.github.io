@@ -8,7 +8,8 @@
             var page = /[?&]page=(\d+)/.exec(location.search || "");
             var legacy = /[?&]chunk=(\d+)/.exec(location.search || "");
             var staticPage = parseInt(document.documentElement.getAttribute("data-static-trip-page") || "1", 10);
-            var n = page ? parseInt(page[1], 10) - 1 : (legacy ? parseInt(legacy[1], 10) : staticPage - 1);
+            var n = document.documentElement.hasAttribute("data-worker-trip-view") ? 0
+                : page ? parseInt(page[1], 10) - 1 : (legacy ? parseInt(legacy[1], 10) : staticPage - 1);
             if (!isFinite(n) || n < 0) n = 0;
             document.documentElement.setAttribute("data-trip-chunk", String(n));
             if (document.documentElement.hasAttribute("data-static-trip-id") || /[?&]trip=/.test(location.search || "")) {
@@ -44,6 +45,7 @@
         }
 
         .fun-wrapper {
+            --trip-jump-accent: #d97706;
             max-width: min(720px, 100%);
             margin: 0 auto;
             padding: 0;
@@ -81,6 +83,13 @@
             line-height: 1.55;
         }
 
+        .trip-footnote-rule {
+            width: 6em;
+            margin: 10px 0 4px;
+            border: 0;
+            border-top: 1px solid #aaa;
+        }
+
         .trip-lede-photo {
             margin: 14px 0 18px;
         }
@@ -98,13 +107,24 @@
             color: #888;
         }
 
+        .peak-map-figure {
+            margin: 14px 0 18px;
+        }
+
         .peak-map {
             position: relative;
             isolation: isolate;
             contain: paint;
-            margin: 14px 0 18px;
+            margin: 0;
             background: #f6f6f4;
             border: 1px solid #e5e5e5;
+        }
+
+        .peak-map-figure figcaption {
+            margin-top: 8px;
+            font-size: 13px;
+            line-height: 1.45;
+            color: #888;
         }
 
         .peak-map iframe {
@@ -178,6 +198,159 @@
             color: #888;
         }
 
+        .trip-search {
+            flex: none;
+            margin-left: 12px;
+        }
+
+        .trip-search>summary {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            list-style: none;
+            color: #39c;
+            font-size: var(--trip-jump-font-size);
+            font-weight: 500;
+            cursor: pointer;
+            padding: 2px 0;
+        }
+
+        .trip-search>summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .trip-search>summary:hover,
+        .trip-search[open]>summary {
+            color: #069;
+        }
+
+        .trip-search-panel {
+            position: absolute;
+            right: 0;
+            top: 100%;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: min(100%, 380px);
+            box-sizing: border-box;
+            padding: 2px 6px;
+            border: 1px solid #e5e5e5;
+            background: #fff;
+            box-shadow: 0 3px 8px rgb(0 0 0 / 8%);
+        }
+
+        .trip-search-controls {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            min-width: 0;
+            border-bottom: 1px solid #d8e0e3;
+        }
+
+        .trip-search-controls:focus-within {
+            border-color: #527b8d;
+            background: #fff;
+        }
+
+        .trip-search-icon {
+            flex: none;
+        }
+
+        .trip-search input {
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            padding: 3px 4px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 13px;
+        }
+
+        .trip-search input:focus {
+            outline: none;
+        }
+
+        .trip-search button {
+            flex: none;
+            min-height: 28px;
+            padding: 0 6px;
+            border: 0;
+            color: #39c;
+            background: transparent;
+            cursor: pointer;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .trip-search button:hover {
+            color: #069;
+            background: #e7eef1;
+        }
+
+        .trip-search-clear {
+            flex: none;
+            white-space: nowrap;
+            font-size: 13px;
+        }
+
+        .trip-search-back {
+            display: none;
+        }
+
+        html[data-worker-trip-view="search"] .trip-search-back {
+            display: inline;
+            margin-right: auto;
+        }
+
+        html[data-worker-trip-view="search"] .trip-jump-bar>button,
+        .trip-jump.no-dates .trip-jump-bar>button {
+            display: none;
+        }
+
+        .trip-jump.no-dates .trip-search {
+            margin-left: auto;
+        }
+
+        .trip-search-summary {
+            margin: 10px 0 12px;
+            color: var(--trip-jump-accent);
+        }
+
+        .trip-search-snippet {
+            margin: 10px 0 0;
+            color: #555;
+            font-size: 13px;
+        }
+
+        .trip-place-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            list-style: none;
+            margin: 8px 0;
+            padding: 0;
+        }
+
+        .trip-place-tag {
+            display: inline-block;
+            border-radius: 999px;
+            padding: 2px 8px;
+            background: #edf4f7;
+            color: #265262;
+            font-size: 12px;
+        }
+
+        a.trip-place-tag:hover,
+        a.trip-place-tag:focus-visible {
+            text-decoration: underline;
+        }
+
+        html[data-worker-trip-view="search"] :is(.trip-lede, .trip-lede-more, .trip-lede-photo, .peak-map-figure, .peak-map, .activity-key) {
+            display: none;
+        }
+
         /* Each URL contains only its own archive page. */
         #trips-list .trip-chunk {
             display: grid;
@@ -222,6 +395,7 @@
         }
 
         .trip-jump-bar {
+            --trip-jump-font-size: 14px;
             display: flex;
             align-items: center;
             gap: 0;
@@ -235,7 +409,7 @@
             border: 0;
             background: transparent;
             font: inherit;
-            font-size: 14px;
+            font-size: var(--trip-jump-font-size);
             color: #888;
             cursor: pointer;
             padding: 2px 0;
@@ -272,7 +446,7 @@
         .trip-jump-oldest {
             flex-shrink: 0;
             padding-left: 12px;
-            color: #d97706;
+            color: var(--trip-jump-accent);
             font-weight: 500;
         }
 
@@ -524,11 +698,56 @@
         html[data-trip-view="detail"] .trip-jump,
         html[data-trip-view="detail"] .fun-wrapper>h1,
         html[data-trip-view="detail"] .trip-lede,
+        html[data-trip-view="detail"] .trip-lede-more,
         html[data-trip-view="detail"] .trip-lede-photo,
+        html[data-trip-view="detail"] .peak-map-figure,
         html[data-trip-view="detail"] .peak-map,
         html[data-trip-view="detail"] .activity-key,
         html[data-trip-view="detail"] .trip-chunk-nav {
             display: none !important;
+        }
+
+        .trip-lede-more {
+            margin: 0 0 18px;
+        }
+
+        .trip-lede-more>summary {
+            cursor: pointer;
+            color: #39c;
+            list-style: none;
+            margin-bottom: 12px;
+            user-select: none;
+        }
+
+        .trip-lede-more>summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .trip-lede-more>summary::before {
+            content: "";
+            display: inline-block;
+            width: 0;
+            height: 0;
+            margin-right: 0.45em;
+            border-style: solid;
+            border-width: 0.32em 0 0.32em 0.55em;
+            border-color: transparent transparent transparent currentColor;
+            vertical-align: 0.08em;
+        }
+
+        .trip-lede-more[open]>summary::before {
+            border-width: 0.55em 0.32em 0 0.32em;
+            border-color: currentColor transparent transparent transparent;
+            vertical-align: 0;
+        }
+
+        .trip-lede-more>summary:hover {
+            color: #069;
+            font-weight: bold;
+        }
+
+        .trip-lede-more .trip-lede:last-child {
+            margin-bottom: 0;
         }
 
         html[data-trip-view="detail"] .nature-content {
@@ -550,6 +769,7 @@
                 opacity: 0;
                 transform: translateY(8px);
             }
+
             to {
                 opacity: 1;
                 transform: translateY(0);
@@ -1345,100 +1565,104 @@
 </head>
 
 <body>
-    <nav class="navbar"><div class="nav-content"><a href="./index.html">home</a><a href="./misc.html">misc</a><a href="./trip.html">trip archive</a></div></nav>
+    <nav class="navbar">
+        <div class="nav-content"><a href="./index.html">home</a><a href="./misc.html">misc</a><a href="./trip.html">trip
+                archive</a></div>
+    </nav>
     <main class="fun-wrapper">
-        <nav class="trip-jump" id="trip-jump" aria-label="Jump to trip dates">
+        <nav class="trip-jump" id="trip-jump" aria-label="Trip archive navigation">
             <div class="trip-jump-bar">
                 <button type="button" class="trip-jump-toggle" id="trip-jump-toggle" aria-expanded="false"
                     aria-controls="trip-jump-panel">Jump to date</button>
                 <button type="button" class="trip-jump-top" id="trip-jump-top">Latest</button>
                 <button type="button" class="trip-jump-oldest" id="trip-jump-oldest">Oldest</button>
+                <a class="trip-search-back" href="/trip.html">All trips</a>
+                <!-- trip-search:start --><!-- trip-search:end -->
             </div>
             <div class="trip-jump-panel" id="trip-jump-panel" hidden></div>
         </nav>
 
         <h1>Trip Archive</h1>
 
-        <p class="trip-lede">I started this page in May 2026 to share my trips outdoors: hikes, backpacking, long
-            wilderness days, and sightseeing trips that do not need to be physically hard at all. I have loved scenic
-            views
-            since I was
-            young, but I did not really spend time in the wilderness until I moved to Seattle for my PhD. Growing up
-            in Beijing, I “climbed” the usual paved <a href="https://en.wikipedia.org/wiki/Mount_Miaofeng"
-                target="_blank" rel="noopener noreferrer">hills</a>
-            and did the usual tourist trips in China; looking
-            back, they were closer to walking stairs in a well-kept park. Here I started with trails
-            around the
-            city and suburbs, then, once I had a car, the state parks and forests farther out. Lakes, forests, and
-            the coast all pulled me in, but mountains took hold of me the most.</p>
-        <p class="trip-lede">The summer after I finished my Master’s degree, I went to Yunnan and stood below
-            <a href="https://en.wikipedia.org/wiki/Jade_Dragon_Snow_Mountain" target="_blank"
-                rel="noopener noreferrer">Yulong Xueshan</a> (玉龙雪山). It was
-            another tourist trip,
-            but we were
-            at 4600m and it felt so real. The weather was rough: heavy cloud, a whiteout, almost no view from the
-            high places. Still, the granite walls and the shapes the glaciers had cut left me speechless. Since then I
-            have wanted to see more mountains up close, and maybe stand on top of a few, especially ones with snow
-            and ice. And yes, crazy as it sounds, I also dream of an eight-thousander someday, if money, body, and luck
-            allow.
-        </p>
-        <figure class="trip-lede-photo">
-            <img src="./images/jade-dragon-snow-mountain.jpg" width="1024" height="768"
-                alt="Jade Dragon Snow Mountain peaks breaking through cloud under a clear blue sky, Yunnan, 2025"
-                loading="lazy" decoding="async">
-            <figcaption>玉龙雪山 — a brief clear window above the cloud, Yunnan, China, July 2025.</figcaption>
-        </figure>
-        <p class="trip-lede">In Washington I loved green hills like Mount Si, but over time I found myself wanting to
-            go higher. Looking at alpine peaks, I wanted to be on top, not only on the trails around them. In the
-            North Cascades
-            there are 2000m glaciated peaks you can reach without altitude sickness; from the road and from the
-            plane, snow-capped volcanoes like Mt. Rainier and Mt. Baker keep showing up. Looking at them, I keep
-            imagining a ridge underfoot and how small a person would look against those flanks. That scale is hard to
-            shake.</p>
-        <p class="trip-lede">I asked around for summits that were
-            not too technical, preferably with snow and glaciers. On a hitchhike back down from Hidden Lake Lookout, a
-            former local mountaineer told me Ruth Mountain might be a good start, with no crevasses to worry about
-            (actually there
-            are); later I checked with <a href="https://galenweld.com/blog" target="_blank"
-                rel="noopener noreferrer">Galen</a>, a true mountain
-            person who never tires of my endless beginner
-            questions. It took me two attempts (early season is honest about how unready you can feel). When I finally
-            stood up there, I realized I could stand where I had once only stared. If I could summit
-            Ruth with average fitness and almost no skills, nothing could hold me back, especially since I can always
-            learn from failing. After that I planned, failed, and summited more alpine peaks in this state that season,
-            each with its own memory and its own kind of challenge. I do not know whether I will ever go very technical,
-            and
-            I have little interest in being super fast. What keeps me going is moving through the scenery under my
-            own power, hardship included, and actually feeling the beauty of the landscape along the
-            way.</p>
-        <p class="trip-lede">I believe many things are destined to be, like what brought me to Washington and back to my
-            love for the outdoors. Do I have a bucket list? Not really. If
-            it’s
-            meant to be, it will be. Lately I am more drawn to places where <a
-                href="https://glaciers.nichols.edu/foss-glacier/" target="_blank" rel="noopener noreferrer">glaciers are
-                dying or recently gone</a>, places with interesting geologic features, and Washington’s fire lookouts.
-            All of
-            them feel like pieces of history.
-        </p>
-
-        <p class="trip-lede">For the most part, I think of myself as a hiker who loves mountains and challenging
-            adventures,
-            but you will also find easy walks, scenic drives, and trips that are just about seeing somewhere
-            beautiful. Some of these trips
-            also live on my <a href="https://www.wta.org/@@backpacks/scrnm-rdxu" target="_blank"
-                rel="noopener noreferrer">WTA
-                page</a>. I log my summits on <a href="https://www.peakbagger.com/climber/climber.aspx?cid=59163"
+        <p class="trip-lede">I started this page in May 2026 to document my outdoor adventures, later expanded to
+            include more general trips. I am mostly drawn to mountains and challenging
+            wilderness experiences. Some of these trips also live on my <a
+                href="https://www.wta.org/@@backpacks/scrnm-rdxu" target="_blank" rel="noopener noreferrer">WTA
+                page</a>, and I log my summits on <a href="https://www.peakbagger.com/climber/climber.aspx?cid=59163"
                 target="_blank" rel="noopener noreferrer">Peakbagger</a>.</p>
 
-        <figure class="peak-map" aria-busy="true">
-            <div class="trip-map-loading peak-map-loading" aria-live="polite">
-                <div class="trip-map-loading-card">
-                    <div class="trip-map-loading-spinner" aria-hidden="true"></div>
-                    <p class="peak-map-loading-text">Loading CalTopo map…</p>
+        <details class="trip-lede-more">
+            <summary>How I got here</summary>
+            <p class="trip-lede">I grew up in Beijing, a city with little access to wilderness. I began spending
+                serious time outdoors after moving to Seattle
+                for my PhD. I started with local trails, then explored state parks, forests, and lakes once I had a car.
+                Mountains took hold of me most, perhaps because of a seed planted earlier. After my Master’s degree, I
+                visited Yunnan and stood below
+                <a href="https://en.wikipedia.org/wiki/Jade_Dragon_Snow_Mountain" target="_blank"
+                    rel="noopener noreferrer">Yulong Xueshan</a> (玉龙雪山). It was more of a tourist trip with minimal
+                hiking, but we were at
+                4,600 m. Heavy cloud and whiteout hid most of the view, but the granite and glacier-carved landscape
+                stayed with me. Since then I have wanted to explore more snow- and ice-covered mountains, and perhaps
+                one day an eight-thousander.
+            </p>
+            <figure class="trip-lede-photo">
+                <img src="./images/jade-dragon-snow-mountain.jpg" width="1024" height="768"
+                    alt="Jade Dragon Snow Mountain peaks breaking through cloud under a clear blue sky, Yunnan, 2025"
+                    loading="lazy" decoding="async">
+                <figcaption>玉龙雪山 — a brief clear window above the cloud, Yunnan, China, July 2025.</figcaption>
+            </figure>
+            <p class="trip-lede">In Washington I started by hiking green foothills like Mount Si, but soon I found
+                myself
+                wanting to go higher. Looking at alpine peaks, I wanted to be on top, not only on the trails around
+                them. In the North Cascades there are 2000m glaciated peaks you can reach without altitude sickness;
+                from the road and from the plane, snowy volcanoes like Rainier and Baker keep showing up.
+                Looking at them, I keep imagining a ridge underfoot and how small a person would look against those
+                flanks. That scale is hard to shake.</p>
+
+            <div class="trip-lede">I began by looking for accessible snow-and-glacier objectives<sup>*</sup>. After
+                receiving advice from a
+                local mountaineer on a hitchhike back down from Hidden Lake Lookout and from <a
+                    href="https://galenweld.com/blog" target="_blank" rel="noopener noreferrer">Galen</a>, I tried Ruth
+                Mountain twice and eventually summited. I realized I could stand where I
+                had once only stared. And if I could summit Ruth with average fitness and almost no skills, nothing
+                could
+                hold me back. That led
+                me
+                to more alpine peaks, and near the end of my first season in WA I was lucky enough to be accepted into
+                the Basic Alpine
+                Climbing Course offered by The Mountaineers, where I began learning foundational mountaineering skills
+                and safety
+                protocols.</div>
+
+            <p class="trip-lede">I believe many things are destined to be, like what brought me to Washington and back
+                to my love for the outdoors. I am less interested in speed or technical difficulty for its own sake. I
+                simply love moving
+                through wilderness under my own power, accepting the hardship and enjoying the beauty of the landscape.
+                Lately I am more drawn to places where <a href="https://glaciers.nichols.edu/foss-glacier/"
+                    target="_blank" rel="noopener noreferrer">glaciers are dying or recently gone</a>, unusual geologic
+                features, and
+                Washington’s fire lookouts. All of them feel like pieces of history.
+            </p>
+
+            <hr class="trip-footnote-rule">
+            <p class="trip-footnote"><small><sup>*</sup> I feel that Chinese outdoor culture tends to place more
+                    symbolic
+                    value on snowy/icy mountains (“雪山”), while English-speaking outdoor culture is more likely to
+                    value a broader alpine terrain—including bare rock, scree, tundra, ridgelines, etc.</small></p>
+        </details>
+
+        <figure class="peak-map-figure">
+            <div class="peak-map" aria-busy="true">
+                <div class="trip-map-loading peak-map-loading" aria-live="polite">
+                    <div class="trip-map-loading-card">
+                        <div class="trip-map-loading-spinner" aria-hidden="true"></div>
+                        <p class="peak-map-loading-text">Loading CalTopo map…</p>
+                    </div>
                 </div>
+                <iframe title="Cascade peak list on CalTopo" data-src="https://caltopo.com/m/ET2KGAF" loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"></iframe>
             </div>
-            <iframe title="Cascade peak list on CalTopo" data-src="https://caltopo.com/m/ET2KGAF" loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <figcaption>Mountain peaks I’ve been to, and ones on my near-future plan.</figcaption>
         </figure>
 
         <div class="nature-content">
@@ -1460,11 +1684,187 @@
 
             <div id="trips-list" data-trips-hash="452491d">
                 <!-- static-trips:start -->
-<div class="trip-chunk" data-chunk="0"><article class="trip-card" id="trip-2026-11" data-trip-chunk-start><a class="trip-card-link" href="/trips/2026-11-a-breezy-day-on-rampart-ridge-and-alta-mountain-1794389680686/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg" width="4032" height="3024" srcset="https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" fetchpriority="high"><span class="trip-card-count" aria-hidden="true">19</span></div><div class="trip-card-body"><h2 class="trip-card-title">Feel the Breeze on Rampart Ridge and Alta<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">November</span> <span class="trip-date-rest">7, 2026</span></div><div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span></div></div></div></a></article><article class="trip-card"><a class="trip-card-link" href="/trips/2026-11-vesper-peak-wintry-ascent-1794247384115/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg" width="5712" height="4284" srcset="https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count" aria-hidden="true">24</span></div><div class="trip-card-body"><h2 class="trip-card-title">Vesper Peak Wintry Ascent<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">November</span> <span class="trip-date-rest">1, 2026</span></div><div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span></div></div></div></a></article><article class="trip-card" id="trip-2026-10"><a class="trip-card-link" href="/trips/2026-10-black-peak-1793061867175/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/black-peak1795468343919.jpeg" width="4032" height="3024" srcset="https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count" aria-hidden="true">25</span></div><div class="trip-card-body"><h2 class="trip-card-title">Black Peak<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">October</span> <span class="trip-date-rest">18, 2026</span></div><div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span></div></div></div></a></article><article class="trip-card"><a class="trip-card-link" href="/trips/2026-10-afternoon-burke-gilman-ride-1792263731471/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/afternoon-burke-gilman-ride1.jpeg" width="5712" height="4284" srcset="https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count" aria-hidden="true">2</span></div><div class="trip-card-body"><h2 class="trip-card-title">Afternoon Burke-Gilman Ride<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">October</span> <span class="trip-date-rest">16, 2026</span></div><div class="trip-tags"><span class="trip-tag cycling" title="cycling"></span></div></div></div></a></article><article class="trip-card"><a class="trip-card-link" href="/trips/2026-10-the-craggies-larch-trip-1792183186397/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/the-craggies-larch-trip11.jpeg" width="5712" height="4284" srcset="https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count" aria-hidden="true">21</span></div><div class="trip-card-body"><h2 class="trip-card-title">Two Craggies and a Late Larch Viewing Trip<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">October</span> <span class="trip-date-rest">11–12, 2026</span></div><div class="trip-tags"><span class="trip-tag camping" title="camping"></span><span class="trip-tag scrambling" title="scrambling"></span></div></div></div></a></article><article class="trip-card"><a class="trip-card-link" href="/trips/2026-10-gilbert-peak-overnight-and-stargazing-1792179368909/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg" width="5712" height="4284" srcset="https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count" aria-hidden="true">25</span></div><div class="trip-card-body"><h2 class="trip-card-title">Gilbert Peak Overnight and Stargazing in the Goat Rocks Wilderness<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">October</span> <span class="trip-date-rest">3–4, 2026</span></div><div class="trip-tags"><span class="trip-tag backpacking" title="backpacking"></span><span class="trip-tag scrambling" title="scrambling"></span></div></div></div></a></article><article class="trip-card" id="trip-2026-09"><a class="trip-card-link" href="/trips/2026-09-mount-washington-olympic-1790706890218/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/September/mount-washington-olympic10.jpeg" width="4000" height="3000" srcset="https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count" aria-hidden="true">19</span></div><div class="trip-card-body"><h2 class="trip-card-title">Mount Washington (Olympics)<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">September</span> <span class="trip-date-rest">27, 2026</span></div><div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span></div></div></div></a></article><article class="trip-card"><a class="trip-card-link" href="/trips/2026-09-hood-canal-kayaking-1790706351885/"><div class="trip-card-cover"><img src="https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=800" alt="" decoding="async" data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/September/hood-canal-kayaking3.jpeg" width="4000" height="3000" srcset="https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=1280 1280w" sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count" aria-hidden="true">4</span></div><div class="trip-card-body"><h2 class="trip-card-title">Hood Canal Kayaking<span class="trip-card-arrow" aria-hidden="true">→</span></h2><div class="trip-card-meta"><div class="trip-date"><span class="trip-date-month">September</span> <span class="trip-date-rest">26, 2026</span></div><div class="trip-tags"><span class="trip-tag kayaking" title="kayaking"></span></div></div></div></a></article></div>
+                <div class="trip-chunk" data-chunk="0">
+                    <article class="trip-card" id="trip-2026-11" data-trip-chunk-start><a class="trip-card-link"
+                            href="/trips/2026-11-a-breezy-day-on-rampart-ridge-and-alta-mountain-1794389680686/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg"
+                                    width="4032" height="3024"
+                                    srcset="https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/November/a-breezy-day-on-rampart-ridge-and-alta-mountain1.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" fetchpriority="high"><span
+                                    class="trip-card-count" aria-hidden="true">19</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Feel the Breeze on Rampart Ridge and Alta<span
+                                        class="trip-card-arrow" aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">November</span> <span
+                                            class="trip-date-rest">7, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </a></article>
+                    <article class="trip-card"><a class="trip-card-link"
+                            href="/trips/2026-11-vesper-peak-wintry-ascent-1794247384115/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg"
+                                    width="5712" height="4284"
+                                    srcset="https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/November/vesper-peak-wintry-ascent1794247396245.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count"
+                                    aria-hidden="true">24</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Vesper Peak Wintry Ascent<span class="trip-card-arrow"
+                                        aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">November</span> <span
+                                            class="trip-date-rest">1, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </a></article>
+                    <article class="trip-card" id="trip-2026-10"><a class="trip-card-link"
+                            href="/trips/2026-10-black-peak-1793061867175/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/black-peak1795468343919.jpeg"
+                                    width="4032" height="3024"
+                                    srcset="https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/black-peak1795468343919.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count"
+                                    aria-hidden="true">25</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Black Peak<span class="trip-card-arrow"
+                                        aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">October</span> <span
+                                            class="trip-date-rest">18, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </a></article>
+                    <article class="trip-card"><a class="trip-card-link"
+                            href="/trips/2026-10-afternoon-burke-gilman-ride-1792263731471/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/afternoon-burke-gilman-ride1.jpeg"
+                                    width="5712" height="4284"
+                                    srcset="https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/afternoon-burke-gilman-ride1.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count"
+                                    aria-hidden="true">2</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Afternoon Burke-Gilman Ride<span class="trip-card-arrow"
+                                        aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">October</span> <span
+                                            class="trip-date-rest">16, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag cycling" title="cycling"></span></div>
+                                </div>
+                            </div>
+                        </a></article>
+                    <article class="trip-card"><a class="trip-card-link"
+                            href="/trips/2026-10-the-craggies-larch-trip-1792183186397/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/the-craggies-larch-trip11.jpeg"
+                                    width="5712" height="4284"
+                                    srcset="https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/the-craggies-larch-trip11.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count"
+                                    aria-hidden="true">21</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Two Craggies and a Late Larch Viewing Trip<span
+                                        class="trip-card-arrow" aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">October</span> <span
+                                            class="trip-date-rest">11–12, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag camping" title="camping"></span><span
+                                            class="trip-tag scrambling" title="scrambling"></span></div>
+                                </div>
+                            </div>
+                        </a></article>
+                    <article class="trip-card"><a class="trip-card-link"
+                            href="/trips/2026-10-gilbert-peak-overnight-and-stargazing-1792179368909/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg"
+                                    width="5712" height="4284"
+                                    srcset="https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/October/gilbert-peak-overnight-and-stargazing6.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count"
+                                    aria-hidden="true">25</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Gilbert Peak Overnight and Stargazing in the Goat Rocks
+                                    Wilderness<span class="trip-card-arrow" aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">October</span> <span
+                                            class="trip-date-rest">3–4, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag backpacking"
+                                            title="backpacking"></span><span class="trip-tag scrambling"
+                                            title="scrambling"></span></div>
+                                </div>
+                            </div>
+                        </a></article>
+                    <article class="trip-card" id="trip-2026-09"><a class="trip-card-link"
+                            href="/trips/2026-09-mount-washington-olympic-1790706890218/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/September/mount-washington-olympic10.jpeg"
+                                    width="4000" height="3000"
+                                    srcset="https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/September/mount-washington-olympic10.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count"
+                                    aria-hidden="true">19</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Mount Washington (Olympics)<span class="trip-card-arrow"
+                                        aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">September</span> <span
+                                            class="trip-date-rest">27, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag scrambling" title="scrambling"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </a></article>
+                    <article class="trip-card"><a class="trip-card-link"
+                            href="/trips/2026-09-hood-canal-kayaking-1790706351885/">
+                            <div class="trip-card-cover"><img
+                                    src="https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=800"
+                                    alt="" decoding="async"
+                                    data-full="https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev/2026/September/hood-canal-kayaking3.jpeg"
+                                    width="4000" height="3000"
+                                    srcset="https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=400 400w, https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=800 800w, https://photos.rongwuxu.com/img/2026/September/hood-canal-kayaking3.jpeg?w=1280 1280w"
+                                    sizes="(max-width: 720px) 100vw, 360px" loading="lazy"><span class="trip-card-count"
+                                    aria-hidden="true">4</span></div>
+                            <div class="trip-card-body">
+                                <h2 class="trip-card-title">Hood Canal Kayaking<span class="trip-card-arrow"
+                                        aria-hidden="true">→</span></h2>
+                                <div class="trip-card-meta">
+                                    <div class="trip-date"><span class="trip-date-month">September</span> <span
+                                            class="trip-date-rest">26, 2026</span></div>
+                                    <div class="trip-tags"><span class="trip-tag kayaking" title="kayaking"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </a></article>
+                </div>
                 <!-- static-trips:end -->
             </div>
 
-            <nav class="trip-chunk-nav" data-trip-chunk-nav aria-label="Trip archive pages"><!-- static-chunk-nav:start --><div class="trip-chunk-bar-set" data-chunk-nav="0"><div class="trip-chunk-bar"><span class="trip-chunk-link is-disabled">Newer</span><span class="trip-chunk-label">Nov 2026 – Sep 2026</span><a class="trip-chunk-link" href="/trips/page/2/#trip-chunk-start">Older</a></div></div><!-- static-chunk-nav:end --></nav>
+            <nav class="trip-chunk-nav" data-trip-chunk-nav aria-label="Trip archive pages">
+                <!-- static-chunk-nav:start -->
+                <div class="trip-chunk-bar-set" data-chunk-nav="0">
+                    <div class="trip-chunk-bar"><span class="trip-chunk-link is-disabled">Newer</span><span
+                            class="trip-chunk-label">Nov 2026 – Sep 2026</span><a class="trip-chunk-link"
+                            href="/trips/page/2/#trip-chunk-start">Older</a></div>
+                </div><!-- static-chunk-nav:end -->
+            </nav>
         </div>
 
         <footer class="site-footer"></footer>
@@ -1497,9 +1897,12 @@
             <div class="trip-map-stage">
                 <div id="trip-map-canvas"></div>
                 <div id="trip-map-glacier-legend" class="trip-map-glacier-legend">
-                    <div class="trip-map-glacier-row"><span class="trip-map-glacier-swatch" aria-hidden="true"></span><span>Active glacier</span></div>
-                    <div class="trip-map-glacier-row"><span class="trip-map-glacier-swatch snow" aria-hidden="true"></span><span>Snowfield, no longer flowing</span></div>
-                    <div class="trip-map-glacier-row"><span class="trip-map-glacier-swatch buried" aria-hidden="true"></span><span>Buried ice</span></div>
+                    <div class="trip-map-glacier-row"><span class="trip-map-glacier-swatch"
+                            aria-hidden="true"></span><span>Active glacier</span></div>
+                    <div class="trip-map-glacier-row"><span class="trip-map-glacier-swatch snow"
+                            aria-hidden="true"></span><span>Snowfield, no longer flowing</span></div>
+                    <div class="trip-map-glacier-row"><span class="trip-map-glacier-swatch buried"
+                            aria-hidden="true"></span><span>Buried ice</span></div>
                     <span class="trip-map-glacier-credit">US West inventory, 2013–2020.
                         <a href="https://doi.org/10.15760/geology-data.03" target="_blank"
                             rel="noopener noreferrer">Fountain, Glenn &amp; McNeil, public domain</a>
@@ -1539,13 +1942,17 @@
             if (peakMap && peakFrame) {
                 function loadPeakMap() {
                     if (peakFrame.getAttribute('src')) return;
-                    if (document.documentElement.classList.contains('is-auto-scrolling')) return;
-                    var src = peakFrame.getAttribute('data-src');
+                    var root = document.documentElement;
+                    if (root.classList.contains('is-auto-scrolling')) return;
+                    // The CalTopo iframe refits its markers after startup, overriding its URL zoom.
+                    var useMobileMap = window.matchMedia('(max-width: 480px)').matches &&
+                        root.dataset.workerTripView === 'archive';
+                    var src = useMobileMap ? '/trips/peak-map/' : peakFrame.getAttribute('data-src');
                     if (src) peakFrame.setAttribute('src', src);
                 }
 
                 function peakMapLoaded() {
-                    if (!/caltopo\.com/i.test(peakFrame.src || '')) return;
+                    if (!peakFrame.getAttribute('src')) return;
                     peakMap.classList.add('is-loaded');
                     peakMap.removeAttribute('aria-busy');
                 }

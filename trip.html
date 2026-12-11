@@ -1942,17 +1942,13 @@
             if (peakMap && peakFrame) {
                 function loadPeakMap() {
                     if (peakFrame.getAttribute('src')) return;
-                    var root = document.documentElement;
-                    if (root.classList.contains('is-auto-scrolling')) return;
-                    // The CalTopo iframe refits its markers after startup, overriding its URL zoom.
-                    var useMobileMap = window.matchMedia('(max-width: 480px)').matches &&
-                        root.dataset.workerTripView === 'archive';
-                    var src = useMobileMap ? '/trips/peak-map/' : peakFrame.getAttribute('data-src');
+                    if (document.documentElement.classList.contains('is-auto-scrolling')) return;
+                    var src = peakFrame.getAttribute('data-src');
                     if (src) peakFrame.setAttribute('src', src);
                 }
 
                 function peakMapLoaded() {
-                    if (!peakFrame.getAttribute('src')) return;
+                    if (!/caltopo\.com/i.test(peakFrame.src || '')) return;
                     peakMap.classList.add('is-loaded');
                     peakMap.removeAttribute('aria-busy');
                 }

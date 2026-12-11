@@ -4,7 +4,6 @@ import { pageSize, serveTripPage, siteOrigin } from "./trip-pages.mjs";
 import { rankTripMatches } from "./trip-search.mjs";
 import { readPlaces } from "./trip-places.mjs";
 import { suggestTripPlacesWithAI } from "./trip-places-ai.mjs";
-import { serveMobilePeakMap } from "./peak-map.mjs";
 
 const DEFAULT_PUBLIC_BASE =
   "https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev";
@@ -968,10 +967,6 @@ async function persistTripPhotoLocations(env, base, tripId, points) {
 async function handleRequest(request, env, ctx) {
     const url = new URL(request.url);
     const base = publicBase(env);
-
-    if (request.method === "GET" && url.pathname === "/trips/peak-map/") {
-      return serveMobilePeakMap();
-    }
 
     if (url.hostname === new URL(siteOrigin).hostname) {
       if (url.pathname === "/trip.html" || url.pathname.startsWith("/trips/")) {

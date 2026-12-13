@@ -82,14 +82,20 @@
     var key = pathKey();
     if (key === "/admin.html") return;
 
+    var activeHref = key === "/" ? "/index.html" : key === "/pickle-juice.html" ? "/misc.html" : key;
+    var current = key === "/pickle-juice.html" || key === "/trip.html" ? "location" : "page";
+    var links = [
+      ["/index.html", "Home"],
+      ["/misc.html", "Misc"],
+      ["/music.html", "Music"],
+      ["/trip.html", "Trip"],
+    ].map(function (link) {
+      return '<a href="' + link[0] + '"' +
+        (link[0] === activeHref ? ' aria-current="' + current + '"' : "") +
+        ">" + link[1] + "</a>";
+    }).join("");
     var navbar =
-      '<nav class="navbar">' +
-      '<div class="nav-content">' +
-      '<a href="/index.html">home</a>' +
-      '<a href="/misc.html">misc</a>' +
-      '<a href="/trip.html">trip archive</a>' +
-      "</div>" +
-      "</nav>";
+      '<nav class="navbar" aria-label="Site"><div class="nav-content">' + links + "</div></nav>";
 
     whenReady(function () {
       if (!document.body) return;

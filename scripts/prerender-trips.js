@@ -184,6 +184,15 @@ function replaceMarked(html, start, end, inner) {
   return html.replace(pattern, start + inner + end);
 }
 
+function withoutArchiveCover(html, keepTitle = false) {
+  return replaceMarked(
+    html,
+    "<!-- trip-archive-cover:start -->",
+    "<!-- trip-archive-cover:end -->",
+    keepTitle ? "\n        <h1>Trip Archive</h1>\n        " : ""
+  );
+}
+
 function escapeHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
@@ -299,6 +308,12 @@ async function main() {
     );
     html = replaceMarked(
       html,
+      "<!-- trip-archive-summary:start -->",
+      "<!-- trip-archive-summary:end -->",
+      api.archiveTotals(sorted.length, pageCount)
+    );
+    html = replaceMarked(
+      html,
       "<!-- static-trips:start -->",
       "<!-- static-trips:end -->",
       "\n" + built.listHtml + "\n                "
@@ -314,7 +329,7 @@ async function main() {
       '<nav class="trip-chunk-nav" data-trip-chunk-nav'
     );
     if (pageIndex > 0) {
-      html = setHtmlAttributes(html, {
+      html = setHtmlAttributes(withoutArchiveCover(html, true), {
         "data-static-trip-page": String(pageIndex + 1),
       });
       html = setMetadata(
@@ -362,7 +377,7 @@ async function main() {
       "<!-- static-chunk-nav:end -->",
       ""
     );
-    html = setHtmlAttributes(html, {
+    html = setHtmlAttributes(withoutArchiveCover(html), {
       "data-static-trip-id": trip.id,
       "data-trip-view": "detail",
       "data-trip-detail-ready": "",
@@ -384,6 +399,7 @@ async function main() {
     "https://rongwuxu.com/",
     "https://rongwuxu.com/trip.html",
     "https://rongwuxu.com/misc.html",
+    "https://rongwuxu.com/music.html",
     "https://rongwuxu.com/pickle-juice.html",
   ];
   for (let i = 1; i < pageCount; i++) {

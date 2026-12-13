@@ -10,6 +10,7 @@
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="stylesheets/typography.css?v=site-type">
   <script src="./javascripts/load_navbar.js?v=copyright-once"></script>
   <style>
     :root {
@@ -28,7 +29,6 @@
 
     body {
       margin: 0;
-      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color: var(--ink);
       background: radial-gradient(circle at top left, #fff7ee 0, transparent 40%), var(--bg);
       min-height: 100vh;
@@ -37,9 +37,9 @@
 
     .wrap { max-width: 720px; margin: 0 auto; }
 
-    h1 { margin: 0 0 6px; font-size: 28px; font-weight: 600; }
+    h1 { margin: 0 0 6px; }
 
-    .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .sub { margin: 0 0 18px; color: var(--muted); }
     .sub a { color: #39c; }
 
     .tabs {
@@ -74,7 +74,7 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
     }
 
-    .card h2 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
+    .card h2 { margin: 0 0 14px; }
 
     label { display: block; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
     .field { margin-bottom: 14px; }
@@ -450,14 +450,16 @@
   </div>
 
   <script src="./javascripts/nature-config.js?v=img-cdn5"></script>
-  <script src="./javascripts/trip-place-suggestions.js?v=2"></script>
+  <script src="./javascripts/trip-place-suggestions.js?v=full-report"></script>
   <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script>
     (function () {
       var TAGS = ['casual', 'hiking', 'cycling', 'camping', 'backpacking', 'scrambling', 'climbing', 'kayaking'];
       // HEIC must become JPEG for browsers; keep quality high. Other formats upload unchanged.
       var HEIC_JPEG_QUALITY = 0.95;
-      var MAX_BATCH_BYTES = 70 * 1024 * 1024; // under Cloudflare ~100MB request limit
+      // The Worker buffers multipart bodies and reads EXIF, so stay well below the HTTP body limit.
+      var MAX_BATCH_BYTES = 24 * 1024 * 1024;
+      var MAX_BATCH_PHOTOS = 6;
       // Preview blobs are separate from the original upload files.
       var photoItems = [];
       var coverPhotoItem = null;
@@ -584,6 +586,12 @@
 
       function workerUrl() {
         return (workerInput.value || '').trim().replace(/\/$/, '');
+      }
+
+      function adminApiUrl(base, path) {
+        return location.origin === 'https://rongwuxu.com' && base === 'https://photos.rongwuxu.com'
+          ? path
+          : base + path;
       }
 
       function adminPassword() {
@@ -1089,7 +1097,7 @@
         setStatus(suggestAiStatus, '', 'Finding places…');
         var timeout = setTimeout(function () { request.abort(); }, 30000);
         try {
-          var res = await fetch(base + '/api/trip-place-suggestions', {
+          var res = await fetch(adminApiUrl(base, '/api/trip-place-suggestions'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ title: title, report: report, password: password }),
@@ -1107,8 +1115,12 @@
             suggestions.childElementCount ? 'Click a suggestion to add it.' : 'No new places to add.');
         } catch (err) {
           if (aiRequest === request) {
-            setStatus(suggestAiStatus, 'err', request.signal.aborted ? 'AI took too long. Try again.' :
-              err instanceof SyntaxError || err instanceof TypeError ? 'Could not reach AI suggestions.' : err.message);
+            aiPlaces = null;
+            refreshPlaceSuggestions();
+            setStatus(suggestAiStatus, 'err', request.signal.aborted ?
+              'AI is taking longer than usual. You can still use the instant suggestions or enter places yourself.' :
+              err instanceof SyntaxError || err instanceof TypeError ?
+                'Could not reach AI. You can still use the instant suggestions or enter places yourself.' : err.message);
           }
         } finally {
           clearTimeout(timeout);
@@ -1195,7 +1207,7 @@
         setStatus(status, '', 'Loading trip…');
         try {
           var res = await fetch(
-            workerUrl() + '/api/trips/' + encodeURIComponent(tripId),
+            adminApiUrl(workerUrl(), '/api/trips/' + encodeURIComponent(tripId)),
             { cache: 'no-store' }
           );
           var data = await res.json().catch(function () { return {}; });
@@ -1265,7 +1277,7 @@
             var m = String((err && err.message) || '');
             if (!m || m === 'Load failed' || m === 'Failed to fetch' || /NetworkError/i.test(m)) {
               throw new Error(
-                'Could not reach the photo Worker (Safari shows this as “Load failed”). Wait a few seconds and try Save again.'
+                'No confirmation received. Check Manage Trips before trying again: the save may have gone through or some photos may have uploaded.'
               );
             }
             throw err;
@@ -1277,23 +1289,26 @@
                 'Upload too large for one request (Cloudflare ~100MB limit). Retry — originals are uploaded in smaller batches automatically.'
               );
             }
-            if (res.status === 502 || res.status === 503 || res.status === 504) {
+            if (res.status >= 500) {
               throw new Error(
-                'Worker timed out while saving. Wait a few seconds and try again.'
+                data.error || ('The Worker could not confirm the save (HTTP ' + res.status + '). Check Manage Trips before trying again.')
               );
             }
             throw new Error(data.error || ('Request failed (' + res.status + ')'));
           }
+          if (!data.trip || !data.trip.id) {
+            throw new Error('No save confirmation received. Check Manage Trips before trying again.');
+          }
           return data;
         }
 
-        function chunkBySize(items, maxBytes) {
+        function chunkPhotos(items, maxBytes, maxPhotos) {
           var out = [];
           var current = [];
           var bytes = 0;
           items.forEach(function (item) {
             var size = (item.file && item.file.size) || 0;
-            if (current.length && bytes + size > maxBytes) {
+            if (current.length && (current.length >= maxPhotos || bytes + size > maxBytes)) {
               out.push(current);
               current = [];
               bytes = 0;
@@ -1320,11 +1335,11 @@
           var editedId = editingId;
           var data;
           var msg;
-          var batches = chunkBySize(newItems, MAX_BATCH_BYTES);
+          var batches = chunkPhotos(newItems, MAX_BATCH_BYTES, MAX_BATCH_PHOTOS);
           var useBatches = batches.length > 1;
           var selectedCoverItem = coverPhotoItem;
 
-          // Upload originals in size-capped batches (no resize) so large albums fit under ~100MB/request
+          // Upload unchanged originals in small batches to limit Worker memory and EXIF work.
           if (useBatches) {
             var currentKeep = keepUrls.slice();
             var tripId = editingId;
@@ -1358,10 +1373,9 @@
                 batch.forEach(function (item) {
                   fd.append('photos', item.file, item.file.name);
                 });
-                data = await sendTrip('POST', base + '/api/trips', fd, label);
-                tripId = data.trip && data.trip.id;
-                currentKeep = (data.trip && data.trip.photos) || [];
-                if (!tripId) throw new Error('Upload succeeded but no trip id returned');
+                data = await sendTrip('POST', adminApiUrl(base, '/api/trips'), fd, label);
+                tripId = data.trip.id;
+                currentKeep = data.trip.photos || [];
               } else {
                 fd.append('keepPhotos', JSON.stringify(currentKeep));
                 batch.forEach(function (item) {
@@ -1369,7 +1383,7 @@
                 });
                 data = await sendTrip(
                   'PUT',
-                  base + '/api/trips/' + encodeURIComponent(tripId),
+                  adminApiUrl(base, '/api/trips/' + encodeURIComponent(tripId)),
                   fd,
                   label
                 );
@@ -1408,7 +1422,7 @@
               if (selectedCoverUrl) orderFd.append('coverPhoto', selectedCoverUrl);
               data = await sendTrip(
                 'PUT',
-                base + '/api/trips/' + encodeURIComponent(tripId),
+                adminApiUrl(base, '/api/trips/' + encodeURIComponent(tripId)),
                 orderFd,
                 'Finalizing photo order…'
               );
@@ -1442,9 +1456,9 @@
               throw new Error('At least one photo is required.');
             }
 
-            var endpoint = editingId
-              ? base + '/api/trips/' + encodeURIComponent(editingId)
-              : base + '/api/trips';
+            var endpoint = adminApiUrl(base, editingId
+              ? '/api/trips/' + encodeURIComponent(editingId)
+              : '/api/trips');
             data = await sendTrip(editingId ? 'PUT' : 'POST', endpoint, fd);
             msg = wasEdit ? 'Saved!' : 'Published!';
             if (wasEdit && data.deletedPhotos) {
@@ -1562,7 +1576,7 @@
 
         setStatus(manageStatus, '', 'Deleting…');
         try {
-          var res = await fetch(base + '/api/trips/' + encodeURIComponent(trip.id), {
+          var res = await fetch(adminApiUrl(base, '/api/trips/' + encodeURIComponent(trip.id)), {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password: password, deleteFiles: true }),
@@ -1652,15 +1666,13 @@
           var lastErr = null;
           for (var i = 0; i < bases.length; i++) {
             try {
-              var listUrl =
-                bases[i] +
-                '/api/trips?page=' +
+              var listUrl = adminApiUrl(bases[i], '/api/trips?page=' +
                 managePage +
                 '&limit=50&search=' +
-                encodeURIComponent(search);
+                encodeURIComponent(search));
               var res = await fetch(listUrl, { cache: 'no-store' });
               var parsed = await res.json().catch(function () { return {}; });
-              if (!res.ok) throw new Error(parsed.error || 'Load failed');
+              if (!res.ok || !Array.isArray(parsed.trips)) throw new Error(parsed.error || 'Load failed');
               data = parsed;
               used = bases[i];
               break;

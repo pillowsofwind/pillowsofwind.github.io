@@ -23,6 +23,20 @@ test("the editor recognizes an unformatted region heading and still scans the re
     ["Mount Si Trailhead"]);
 });
 
+test("the editor finds destinations near the end of a long report and skips distant views", () => {
+  const report = "Clouds were low and the trail was wet. ".repeat(800) +
+    "We saw Mount Baker in the distance, but reached Lake Ann shortly before dusk. " +
+    "Glacier Peak was only visible in the distance. We descended via the Little Quilcene Trail.";
+  assert.deepEqual(suggestPlaces("A Long Day", report), ["Lake Ann", "Little Quilcene Trail"]);
+});
+
+test("confirmed destinations near the end outrank earlier passing mentions", () => {
+  const report = "Notes mentioned Cedar Lake. Alder Lake was on the map. Pine Lake was on the map. " +
+    "Notes mentioned Ash Lake. Elm Lake was on the map. Notes mentioned Oak Lake. " +
+    "Notes mentioned Maple Lake. Notes mentioned Birch Lake. We reached Lake Ann.";
+  assert.equal(suggestPlaces("A Long Day", report)[0], "Lake Ann");
+});
+
 test("Places accept optional input, normalize whitespace and deduplicate", () => {
   assert.deepEqual(readPlaces(null), { places: [] });
   assert.deepEqual(readPlaces(" Mt. Townsend,, Little Quilcene   Trail\nmt. townsend "), {

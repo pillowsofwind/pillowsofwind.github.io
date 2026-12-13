@@ -1,0 +1,34 @@
+:root {
+  --site-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans",
+    "Droid Sans", "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  --site-body-size: 0.875rem;
+  --site-title-size: 1.75rem;
+  --site-heading-size: 1.3125rem;
+  --site-subheading-size: 1.0625rem;
+  --site-nav-size: 1rem;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font: var(--site-body-size)/1.5 var(--site-font);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.1;
+  font-weight: 500;
+}
+
+h1 {
+  font-size: var(--site-title-size);
+}
+
+h2 {
+  font-size: var(--site-heading-size);
+}
+
+h3 {
+  font-size: var(--site-subheading-size);
+}

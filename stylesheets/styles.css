@@ -1,3 +1,5 @@
+@import url("typography.css?v=site-type");
+
 html {
   color-scheme: light only;
   background-color: #ffffff;
@@ -8,9 +10,7 @@ body {
   background-color: #ffffff;
   min-height: 100%;
   padding:50px;
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
   color:#595959;
-  font-weight:400;
   padding-top: 80px;
 }
 
@@ -21,15 +21,6 @@ h1, h2, h3, h4, h5, h6 {
 
 p, ul, ol, table, pre, dl {
   margin:0 0 20px;
-}
-
-h1, h2, h3 {
-  line-height:1.1;
-}
-
-h1 {
-  font-size:28px;
-  font-weight: 500;
 }
 
 h2 {
@@ -363,10 +354,12 @@ footer.site-footer .site-copyright {
   background: #fff;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
   z-index: 1000;
-  padding: 10px 0;
 }
 
 .nav-content {
+  display: flex;
+  justify-content: flex-end;
+  gap: 20px;
   max-width: 860px;
   margin: 0 auto;
   text-align: right;
@@ -374,18 +367,124 @@ footer.site-footer .site-copyright {
 }
 
 .nav-content a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   color: #39c;
   text-decoration: none;
-  margin-left: 20px;
-  font-size: 16px;
+  font-size: var(--site-nav-size);
+  white-space: nowrap;
 }
 
 .nav-content a:hover {
   color: #069;
 }
 
-.interests-short p[lang="zh-Hans"] {
-  color: #666;
+.nav-content a[aria-current="page"],
+.nav-content a[aria-current="location"] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+@media screen and (max-width: 480px), screen and (pointer: coarse) {
+  .nav-content {
+    justify-content: center;
+    gap: clamp(12px, 4vw, 20px);
+    padding: 0 12px;
+  }
+}
+
+#music,
+#yearly-top-albums {
+  scroll-margin-top: 60px;
+}
+
+.music-page {
+  padding: 68px 16px 24px;
+}
+
+.music-page .wrapper {
+  width: auto;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.music-page header,
+.music-page section,
+.music-page footer {
+  position: static;
+  float: none;
+  width: auto;
+  padding: 0;
+  border: 0;
+}
+
+.music-page .music-cover {
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  min-height: clamp(155px, 45vw, 215px);
+  margin: 0 0 24px;
+  padding: clamp(16px, 4vw, 24px);
+  border-radius: 6px;
+  background: linear-gradient(0deg, rgba(21, 15, 23, 0.88), rgba(21, 15, 23, 0.27) 52%, rgba(21, 15, 23, 0.15)),
+    url("../images/music-cover.webp") center 12% / cover no-repeat #2b232c;
+}
+
+.music-cover h1 {
+  margin: 0;
+  color: #fff;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(21, 15, 23, 0.55);
+}
+
+.music-page section {
+  margin-bottom: 24px;
+}
+
+.music-page h2 {
+  margin-bottom: 12px;
+}
+
+.music-page h3 {
+  margin-bottom: 8px;
+}
+
+.music-cover-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 24px;
+  padding: 0;
+  list-style: none;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.music-cover-list img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  background: #f4f4f4;
+}
+
+.music-cover-list cite {
+  display: block;
+  color: #222;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.music-cover-list span {
+  display: block;
+  margin-top: 2px;
+  color: #595959;
 }
 
 .interests-more {

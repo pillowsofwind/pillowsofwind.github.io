@@ -4,6 +4,8 @@ import { pageSize, serveTripPage, siteOrigin } from "./trip-pages.mjs";
 import { rankTripMatches } from "./trip-search.mjs";
 import { readPlaces } from "./trip-places.mjs";
 import { suggestTripPlacesWithAI } from "./trip-places-ai.mjs";
+import { originalPhotoRedirect } from "./photo-delivery.mjs";
+import { activityCondition } from "./trip-activities.mjs";
 
 const DEFAULT_PUBLIC_BASE =
   "https://pub-ef165a3e20f24d10a0bafbb1aa236e40.r2.dev";
@@ -172,7 +174,7 @@ function imgHeaders(contentType, extra) {
   return {
     "Content-Type": contentType,
     "Cache-Control": IMG_CACHE_CONTROL,
-    "Vary": "Accept",
+    "Vary": "Accept, Sec-Fetch-Dest",
     "Access-Control-Allow-Origin": "*",
     ...(extra || {}),
   };
@@ -206,13 +208,22 @@ async function serveResizedPhoto(request, env, ctx) {
   const key = imgKeyFromPath(url.pathname);
   if (!key) return new Response("Not found", { status: 404 });
 
+  const direct = originalPhotoRedirect(request, publicBase(env), key);
+  if (direct) return direct;
+
   const width = imgWidthFromUrl(url);
   const format = imgFormatFromAccept(request.headers.get("Accept"));
   const cacheKey = imgCacheRequest(key, width, format);
 
   try {
     const hit = await caches.default.match(cacheKey);
-    if (hit) return hit;
+    if (hit) {
+      // Cached variants from before direct-open redirects may only vary by Accept.
+      if (hit.headers.get("Vary")?.includes("Sec-Fetch-Dest")) return hit;
+      const headers = new Headers(hit.headers);
+      headers.set("Vary", "Accept, Sec-Fetch-Dest");
+      return new Response(hit.body, { status: hit.status, headers });
+    }
   } catch {
     // cache is best-effort
   }
@@ -495,8 +506,11 @@ async function archivePageForTrip(env, trip, limit = 8) {
 const TRIP_SUMMARY_COLUMNS = `id, date, end_date, year, month, title, tags_json, places_json, photos_json,
   cover_photo, photo_dimensions_json, created_at, updated_at`;
 
-async function searchTripArchive(env, query, requestedPage) {
-  const { results } = await env.DB.prepare("SELECT id, date, title, report, places_json FROM trips").all();
+async function searchTripArchive(env, query, requestedPage, activities) {
+  const filter = activityCondition(activities);
+  const { results } = await env.DB.prepare(
+    `SELECT id, date, title, report, places_json FROM trips${filter.sql ? ` WHERE ${filter.sql}` : ""}`
+  ).bind(...filter.bindings).all();
   const matches = rankTripMatches(results.map((row) => ({
     ...row, places: parseJsonField(row.places_json, []),
   })), query);
@@ -524,8 +538,10 @@ async function listTrips(env, base, opts = {}) {
     ? 5000
     : Math.min(100, Math.max(1, Number(opts.limit) || 8));
   const search = String(opts.search || "").trim();
-  const where = search ? " WHERE title LIKE ? COLLATE NOCASE" : "";
-  const bindings = search ? [`%${search}%`] : [];
+  const filter = activityCondition(opts.activities);
+  const conditions = [search && "title LIKE ? COLLATE NOCASE", filter.sql].filter(Boolean);
+  const where = conditions.length ? ` WHERE ${conditions.join(" AND ")}` : "";
+  const bindings = [...(search ? [`%${search}%`] : []), ...filter.bindings];
   try {
     const countRow = await env.DB.prepare(
       `SELECT COUNT(*) AS total FROM trips${where}`
@@ -618,9 +634,8 @@ async function uploadFiles(env, base, year, month, slug, files, startIndex) {
   for (const file of files) {
     const ext = extFromFile(file);
     const key = `${year}/${month}/${slug}${idx}.${ext}`;
-    // Read once: original bytes go to R2 unchanged; EXIF comes from the header.
-    const buf = await file.arrayBuffer();
-    await env.PHOTOS.put(key, buf, {
+    // Pass the File to R2 directly; only copy the header for metadata parsing.
+    await env.PHOTOS.put(key, file, {
       httpMetadata: {
         contentType: file.type || "application/octet-stream",
         cacheControl: "public, max-age=31536000, immutable",
@@ -629,7 +644,7 @@ async function uploadFiles(env, base, year, month, slug, files, startIndex) {
     const photoUrl = `${base}/${key.split("/").map(encodeURIComponent).join("/")}`;
     photoUrls.push(photoUrl);
     try {
-      const header = buf.byteLength > 1048576 ? buf.slice(0, 1048576) : buf;
+      const header = await file.slice(0, 1048576).arrayBuffer();
       const gps = await gpsFromBuffer(header);
       if (gps) {
         locations.push({ url: photoUrl, lat: gps.lat, lng: gps.lng });
@@ -973,12 +988,15 @@ async function handleRequest(request, env, ctx) {
         return serveTripPage(request, tripTemplate, {
           trip: (id) => readTrip(env, id),
           archivePage: (trip) => archivePageForTrip(env, trip, pageSize),
-          archive: (page) => listTrips(env, base, { page, limit: pageSize, allowLegacy: false }),
-          search: (query, page) => searchTripArchive(env, query, page),
+          archive: (page, activities) => listTrips(env, base, { page, activities, limit: pageSize, allowLegacy: false }),
+          search: (query, page, activities) => searchTripArchive(env, query, page, activities),
           asset: () => env.TRIP_ASSETS.fetch(new Request(new URL("/nature-trips.js", url), request)),
         });
       }
-      return fetch(request);
+      const adminApi = url.pathname === "/api/trips" ||
+        url.pathname === "/api/trip-place-suggestions" ||
+        /^\/api\/trips\/[^/]+$/.test(url.pathname);
+      if (!adminApi) return fetch(request);
     }
 
     if (request.method === "OPTIONS") {

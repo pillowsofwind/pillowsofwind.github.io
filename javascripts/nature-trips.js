@@ -793,6 +793,17 @@
     smoothScrollTo(el, "start");
   }
 
+  function scrollOnArchiveLoad(page) {
+    var hash = location.hash.slice(1);
+    // The browser already jumps here on filter navigation. Animating again
+    // keeps pulling the viewport back after the visitor starts scrolling.
+    if (hash === "trip-activities") return;
+    if (hash === "trip-chunk-start") requestAnimationFrame(scrollToChunkStart);
+    else if (hash && document.getElementById(hash)) {
+      requestAnimationFrame(function () { scrollToTripId(hash); });
+    } else if (page > 1) requestAnimationFrame(scrollToChunkStart);
+  }
+
   var scrollAnimationFrame = 0;
 
   function smoothScrollToPosition(targetTop) {
@@ -1221,6 +1232,11 @@
     return visible;
   }
 
+  function archiveTotals(total, pages) {
+    return total + (total === 1 ? " trip, " : " trips, ") +
+      pages + (pages === 1 ? " page" : " pages");
+  }
+
   window.NatureTripStatic = {
     sortTrips: sortTrips,
     normalizeTrip: normalizeTrip,
@@ -1230,6 +1246,7 @@
     renderAll: renderAll,
     hashTrips: hashTrips,
     archivePageHref: archivePageHref,
+    archiveTotals: archiveTotals,
     chunkBarHtml: chunkBarHtml,
   };
 
@@ -1280,11 +1297,7 @@
         var page = Number(document.documentElement.getAttribute("data-static-trip-page"));
         var count = Number(document.documentElement.getAttribute("data-worker-trip-pages"));
         mountTripJumpNav(tocFromChunk(target), { chunkIndex: page - 1, chunkCount: count });
-        var hash = location.hash.slice(1);
-        if (hash === "trip-chunk-start") requestAnimationFrame(scrollToChunkStart);
-        else if (hash && document.getElementById(hash)) {
-          requestAnimationFrame(function () { scrollToTripId(hash); });
-        } else if (page > 1) requestAnimationFrame(scrollToChunkStart);
+        scrollOnArchiveLoad(page);
       }
       return;
     }
@@ -1379,6 +1392,12 @@
 
     function renderArchivePage(trips, pagination) {
       var sorted = sortTrips((trips || []).map(normalizeTrip));
+      var pages = Number(pagination && pagination.pages) || 1;
+      var total = pagination && pagination.total;
+      var summary = document.getElementById("trip-archive-summary");
+      if (summary && Number.isSafeInteger(total) && total >= 0) {
+        summary.textContent = archiveTotals(total, pages);
+      }
       document.documentElement.setAttribute("data-trip-view", "archive");
       document.documentElement.setAttribute("data-trip-chunk", "0");
       if (!sorted.length) {
@@ -1398,7 +1417,6 @@
       initTips(document);
 
       var page = Number(pagination && pagination.page) || requestedPage;
-      var pages = Number(pagination && pagination.pages) || 1;
       var navChunks = Array.from({ length: pages }, function () {
         return { trips: [] };
       });
@@ -1409,16 +1427,7 @@
       });
       mountChunkNav(navChunks, page - 1);
 
-      var hashId = location.hash ? location.hash.slice(1) : "";
-      if (hashId === "trip-chunk-start") {
-        requestAnimationFrame(scrollToChunkStart);
-      } else if (hashId && document.getElementById(hashId)) {
-        requestAnimationFrame(function () {
-          scrollToTripId(hashId);
-        });
-      } else if (page > 1) {
-        requestAnimationFrame(scrollToChunkStart);
-      }
+      scrollOnArchiveLoad(page);
     }
 
     try {

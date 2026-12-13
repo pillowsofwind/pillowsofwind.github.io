@@ -43,6 +43,14 @@ zone_name = "rongwuxu.com"
 pattern = "rongwuxu.com/trips/*"
 zone_name = "rongwuxu.com"
 
+[[routes]]
+pattern = "rongwuxu.com/api/trips*"
+zone_name = "rongwuxu.com"
+
+[[routes]]
+pattern = "rongwuxu.com/api/trip-place-suggestions*"
+zone_name = "rongwuxu.com"
+
 # After first deploy, set:
 #   wrangler secret put ADMIN_PASSWORD
 # Optional override for public photo URL base:

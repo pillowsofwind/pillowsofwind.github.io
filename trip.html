@@ -318,6 +318,19 @@
             color: var(--trip-jump-accent);
         }
 
+        #trip-archive-summary {
+            margin: 8px 0 0;
+            color: rgb(0 0 0 / 48%);
+            font-size: 12px;
+            font-weight: 400;
+            text-align: center;
+        }
+
+        #trip-archive-summary:empty,
+        html[data-trip-view="detail"] #trip-archive-summary {
+            display: none;
+        }
+
         .trip-search-snippet {
             margin: 10px 0 0;
             color: #555;
@@ -347,7 +360,7 @@
             text-decoration: underline;
         }
 
-        html[data-worker-trip-view="search"] :is(.trip-lede, .trip-lede-more, .trip-lede-photo, .peak-map-figure, .peak-map, .activity-key) {
+        html[data-worker-trip-view="search"] :is(.trip-lede, .trip-lede-more, .trip-lede-photo, .peak-map-figure, .peak-map, .nature-disclaimer) {
             display: none;
         }
 
@@ -1086,6 +1099,7 @@
             margin: 0 0 20px;
             padding: 0 0 16px;
             border-bottom: 1px solid #e5e5e5;
+            scroll-margin-top: 88px;
         }
 
         .activity-key-title {
@@ -1122,6 +1136,95 @@
             color: #888;
             font-weight: 400;
             font-size: 14px;
+        }
+
+        .trip-activity-hint {
+            margin: 0 0 8px;
+            color: #666;
+            font-size: 12px;
+        }
+
+        .trip-activity-form .activity-key-list {
+            gap: 6px 8px;
+        }
+
+        .trip-activity-form label {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            min-height: 25px;
+            padding: 0 5px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .trip-activity-form .trip-tag {
+            width: 17px;
+            height: 17px;
+        }
+
+        .trip-activity-form label:hover {
+            border-color: #f5a560;
+        }
+
+        .trip-activity-form label:has(:checked) {
+            border-color: #f5a560;
+            background: #fff4e8;
+        }
+
+        .trip-activity-form label strong {
+            color: #666;
+            font-size: 12px;
+        }
+
+        .trip-activity-form label:has(:checked) strong {
+            color: #4a3829;
+        }
+
+        @supports selector(label:has(:checked)) {
+            .trip-activity-form input[type="checkbox"] {
+                position: absolute;
+                opacity: 0;
+                pointer-events: none;
+            }
+        }
+
+        .trip-activity-form label:has(:focus-visible) {
+            outline: 2px solid var(--trip-jump-accent);
+            outline-offset: 2px;
+        }
+
+        @media (forced-colors: active) {
+            .trip-activity-form input[type="checkbox"] {
+                position: static;
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
+
+        .trip-activity-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        .trip-activity-actions .trip-search-clear {
+            font-size: 12px;
+        }
+
+        .trip-activity-actions button {
+            border: 0;
+            background: transparent;
+            color: var(--trip-jump-accent);
+            font: inherit;
+            font-size: 12px;
+            padding: 4px 0;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 2px;
         }
 
         .trip-gallery {
@@ -1666,8 +1769,9 @@
         </figure>
 
         <div class="nature-content">
-            <div class="activity-key" aria-label="Activity types">
-                <p class="activity-key-title">Activity types</p>
+            <div class="activity-key" id="trip-activities">
+                <p class="activity-key-title" id="trip-activities-label">Activity types</p>
+                <!-- trip-activities:start -->
                 <ul class="activity-key-list">
                     <li><span class="trip-tag casual" aria-hidden="true"></span><strong>casual</strong></li>
                     <li><span class="trip-tag hiking" aria-hidden="true"></span><strong>hiking</strong></li>
@@ -1678,6 +1782,7 @@
                     <li><span class="trip-tag climbing" aria-hidden="true"></span><strong>climbing</strong></li>
                     <li><span class="trip-tag kayaking" aria-hidden="true"></span><strong>kayaking</strong></li>
                 </ul>
+                <!-- trip-activities:end -->
                 <p class="nature-disclaimer"><strong>Disclaimer:</strong> Some of these activities can be inherently
                     dangerous. Always do your own research.</p>
             </div>
@@ -1865,6 +1970,7 @@
                             href="/trips/page/2/#trip-chunk-start">Older</a></div>
                 </div><!-- static-chunk-nav:end -->
             </nav>
+            <p id="trip-archive-summary"><!-- trip-archive-summary:start --><!-- trip-archive-summary:end --></p>
         </div>
 
         <footer class="site-footer"></footer>
@@ -1922,7 +2028,7 @@
     <script src="./javascripts/nature-config.js?v=trip-cards1"></script>
     <script src="./data/glaciers.js?v=3"></script>
     <script src="./javascripts/nature-map.js?v=map-photo-queue1"></script>
-    <script src="./javascripts/nature-trips.js?v=card-cue3"></script>
+    <script src="./javascripts/nature-trips.js?v=filter-scroll"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             // Tooltips for static activity-key icons

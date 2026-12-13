@@ -28,3 +28,28 @@ test("AI suggestions handle empty, malformed, and unavailable responses", async 
   }
   assert.equal((await suggestTripPlacesWithAI(trip, { run: () => { throw new Error("quota"); } })).status, 503);
 });
+
+test("a stalled AI request returns a timeout without waiting for the provider", async () => {
+  let rejectInference;
+  const result = await suggestTripPlacesWithAI({ title: "Mount Townsend", report: "" }, {
+    run: () => new Promise((_, reject) => { rejectInference = reject; }),
+  }, 5);
+  assert.equal(result.status, 504);
+  assert.match(result.data.error, /Instant suggestions are still available/);
+  rejectInference(new Error("late provider failure"));
+});
+
+test("AI receives the whole report or explicitly rejects an oversized report", async () => {
+  const report = "The weather was cloudy throughout the day. ".repeat(800) + "We reached Lake Ann at dusk.";
+  const result = await suggestTripPlacesWithAI({ title: "A Long Day", report }, {
+    run(_, options) {
+      assert.equal(JSON.parse(options.messages[1].content).report, report);
+      return { response: { places: ["Lake Ann"] } };
+    },
+  });
+  assert.deepEqual(result, { status: 200, data: { places: ["Lake Ann"] } });
+  const oversized = await suggestTripPlacesWithAI({ title: "A Long Day", report: "雪".repeat(40_000) }, {
+    run() { assert.fail("The oversized report should not reach the model"); },
+  });
+  assert.equal(oversized.status, 413);
+});

@@ -299,6 +299,12 @@ async function main() {
     );
     html = replaceMarked(
       html,
+      "<!-- trip-archive-summary:start -->",
+      "<!-- trip-archive-summary:end -->",
+      api.archiveTotals(sorted.length, pageCount)
+    );
+    html = replaceMarked(
+      html,
       "<!-- static-trips:start -->",
       "<!-- static-trips:end -->",
       "\n" + built.listHtml + "\n                "

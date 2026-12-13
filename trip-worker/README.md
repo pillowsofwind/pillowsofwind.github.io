@@ -40,7 +40,8 @@ fills empty Places fields and does not change reports or photos.
 
 The admin editor's **Suggest with AI** button uses the Worker's `AI` binding.
 The endpoint requires the existing admin password and sends only the trip
-title and up to 24,000 characters of report text to Workers AI. No suggestions
+title and the full report to Workers AI. Reports over 100,000 UTF-8 bytes use
+the instant proposer instead of being silently truncated. No suggestions
 are saved automatically. If AI is unavailable or the free quota is exhausted
 on Workers Free, the instant suggestions and manual field still work.
 On Workers Paid, usage beyond Cloudflare's free allowance can be billed.
